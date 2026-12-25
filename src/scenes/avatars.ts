@@ -9,7 +9,7 @@ export function avatar(g: G, i: number, x: number, y: number, r: number) {
     if (i === 2) for (const d of [-1, 1]) circle(g, d * 22, -34, 17, col);
     circle(g, 0, 0, 42, col);
     if (i !== 2) { g.save(); g.beginPath(); g.arc(0, 0, 39, 0, 7); g.clip(); circle(g, 0, 26, i === 0 ? 34 : 24, C.cream, 0); g.restore(); }
-    for (const d of [-1, 1]) circle(g, d * (i === 2 ? 22 : 16), i === 2 ? -34 : -7, 6.5, C.ink, 0);
+    for (const d of [-1, 1]) { if (i === 2) circle(g, d * 22, -32, 14, C.cream, 4); circle(g, d * (i === 2 ? 22 : 16), i === 2 ? -31 : -7, 6.5, C.ink, 0); }
     if (i !== 2) circle(g, 0, 10, 6, C.ink, 0);
     g.beginPath(); g.arc(0, 12, i === 2 ? 22 : 12, 0.3, Math.PI - 0.3); g.lineWidth = 4; g.strokeStyle = C.ink; g.stroke();
     if (i === 3) for (const d of [-1, 1]) { line(g, [d * 18, 10, d * 36, 6], C.ink, 3); line(g, [d * 18, 16, d * 36, 18], C.ink, 3); }

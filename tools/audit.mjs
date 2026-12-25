@@ -1,0 +1,4 @@
+// Prüft alle Maschinen-Level und zeigt bei Fehlern den Verlauf der Hauptkugel.
+import { load } from './ssr.mjs';
+const [w, { audit }, { Sim, inst }] = await load('/src/worlds/machine/index.ts', '/src/machine/check.ts', '/src/machine/sim.ts');
+for (const l of w.default.levels) { if (process.argv[2] && !l.id.startsWith(process.argv[2])) continue; const m = w.machineLevel(l), e = audit(m, 'test'); if (!e) continue; console.log(l.id, e, JSON.stringify(m)); const s = new Sim([...m.f, ...m.s].map(inst)); let i = 0, o = []; while (!s.over && !s.won) { s.step(); if (i++ % 18 === 0) { const d = s.dyn.filter((q) => q.u.kind !== 'drop')[0]; if (d) o.push(`${(d.b.getPosition().x * 40) | 0},${(d.b.getPosition().y * 40) | 0}`); } } console.log('  ', o.slice(0, 40).join(' '), '|', s.parts.filter((q) => q.on || q.n || q.done).map((q) => q.def.id + (q.on ? '+' : '') + (q.done ? '*' : '') + q.n.toFixed(1)).join(' ')); }
