@@ -9,21 +9,21 @@ import { COLS, EXAMPLES, ROWS, bounds, cellAt, comps, copy, drawVehicle, freeSpo
 import { CELL, PAINT, PARTS, paint, part, type Part } from './parts';
 import { partSound } from './sounds';
 
-const GX = 172, GY = 112, OX = GX + 45, OY = GY + 45, PER = 6, TY = 690, TRASH = { x: 1098, y: 482 };
+const GX = 172, GY = 112, OX = GX + 45, OY = GY + 45, COLSN = 10, PER = 20, TY = 654, ROW = 92, TRASH = { x: 1098, y: 482 };
 const TRACKS: Cell[] = [{ x: 0, y: 0, p: 'track' }, { x: 1, y: 0, p: 'track' }];
 type Tok = { tray: Part } | { cell: Cell };
 interface Anim { x: number; y: number; k: number; on: number }
-const slotX = (i: number) => 225 + i * 150;
+const slotX = (i: number) => 177 + (i % COLSN) * 94, slotY = (i: number) => TY + Math.floor(i / COLSN) * ROW;
 const TABS = ['Bausteine', 'Kabinen und Fahrer', 'Räder', 'Motoren', 'Lustige Sachen'];
 const TCOL = [C.wood, C.mint, C.yellow, C.blue, C.pink];
 
 export class Garage {
   private t = 0; private tab = 0; private page = [0, 0, 0, 0, 0]; private fx = new Fx(); private an = new WeakMap<Cell, Anim>(); private btns: Btn[]; private playB: Btn; private trashB: Btn; private drag: Drag<Tok>; private toks = new Map<string, Tok>();
-  private press: Btn | null = null; private armed = 0; private hover: { x: number; y: number } | null = null; private idle = 0; private placed = 0; private back: { p: Part; x: number; y: number; tx: number; t: number } | null = null; private tabJ = 0; private start = 0; private falls: { c: Cell; x: number; y: number; vy: number; vx: number; a: number }[] = [];
+  private press: Btn | null = null; private armed = 0; private hover: { x: number; y: number } | null = null; private idle = 0; private placed = 0; private back: { p: Part; x: number; y: number; tx: number; ty: number; t: number } | null = null; private tabJ = 0; private start = 0; private falls: { c: Cell; x: number; y: number; vy: number; vx: number; a: number }[] = [];
   constructor(private s: Save, exit: () => void, album: () => void, private play: () => void) {
     this.playB = new Btn(1098, 226, 82, 'play', C.green, () => this.launch()); this.playB.pulse = true;
     this.trashB = new Btn(TRASH.x, TRASH.y, 62, (g) => this.bin(g), C.metal, () => { this.armed = this.armed ? 0 : 7; if (this.armed) say('Was soll weg?'); });
-    this.btns = [new Btn(60, 60, 44, 'back', C.red, exit), new Btn(1098, 62, 46, 'album', C.yellow, album), this.playB, this.trashB, new Btn(82, TY, 52, 'prev', C.orange, () => this.turn(-1)), new Btn(1118, TY, 52, 'next', C.orange, () => this.turn(1))];
+    this.btns = [new Btn(60, 60, 44, 'back', C.red, exit), new Btn(1098, 62, 46, 'album', C.yellow, album), this.playB, this.trashB, new Btn(82, TY + 46, 48, 'prev', C.orange, () => this.turn(-1)), new Btn(1118, TY + 46, 48, 'next', C.orange, () => this.turn(1))];
     this.drag = new Drag<Tok>({ pick: (p) => this.pick(p), pos: (t) => this.pos(t), drop: (t, p) => this.drop(t, p), tap: (t) => this.tap(t) });
   }
   enter() { say('Erfinde ein Fahrzeug! Der grüne Knopf fährt los.'); }
@@ -34,10 +34,10 @@ export class Garage {
   private a(c: Cell): Anim { let a = this.an.get(c); if (!a) this.an.set(c, (a = { x: 0, y: 0, k: 1, on: 0 })); return a; }
   private tok(key: string, make: () => Tok) { let t = this.toks.get(key); if (!t) this.toks.set(key, (t = make())); return t; }
   private cellTok = new WeakMap<Cell, Tok>();
-  private pos(t: Tok): Pt { if ('cell' in t) return { x: OX + t.cell.x * CELL, y: OY + t.cell.y * CELL }; return { x: slotX(this.shown().indexOf(t.tray)), y: TY }; }
+  private pos(t: Tok): Pt { if ('cell' in t) return { x: OX + t.cell.x * CELL, y: OY + t.cell.y * CELL }; const i = this.shown().indexOf(t.tray); return { x: slotX(i), y: slotY(i) }; }
   private grid(p: Pt, slop = 0) { const x = Math.round((p.x - OX) / CELL), y = Math.round((p.y - OY) / CELL); if (inside(x, y)) return { x, y }; const cx = Math.max(0, Math.min(COLS - 1, x)), cy = Math.max(0, Math.min(ROWS - 1, y)); return Math.hypot(p.x - (OX + cx * CELL), p.y - (OY + cy * CELL)) < 45 + slop ? { x: cx, y: cy } : null; }
   private pick(p: Pt): Tok | null {
-    const sh = this.shown(); if (Math.abs(p.y - TY) < 92) { const i = Math.round((p.x - slotX(0)) / 150); if (sh[i] && Math.abs(p.x - slotX(i)) < 74) return this.tok(sh[i].id, () => ({ tray: sh[i] })); }
+    const sh = this.shown(); if (p.y > TY - 47) { const c = Math.round((p.x - slotX(0)) / 94), i = c + (p.y > TY + ROW / 2 ? COLSN : 0); if (c >= 0 && c < COLSN && sh[i]) return this.tok(sh[i].id, () => ({ tray: sh[i] })); }
     if (this.drag.selected) return null; const q = this.grid(p); if (!q) return null; let c = cellAt(this.v, q.x, q.y);
     if (!c) c = this.v.filter((k) => Math.hypot(OX + k.x * CELL - p.x, OY + k.y * CELL - p.y) < 62)[0]; // knapp daneben zählt auch
     if (!c) return null; let t = this.cellTok.get(c); if (!t) this.cellTok.set(c, (t = { cell: c })); return t;
@@ -61,7 +61,7 @@ export class Garage {
       else { const rest = this.v.filter((k) => k !== c), s = rest.length && !touches(rest, q.x, q.y) ? freeSpot(rest, q.x, q.y)! : q; c.x = s.x; c.y = s.y; }
       a.x = (p.x - OX) / CELL - c.x; a.y = (p.y - OY) / CELL - c.y; this.done(c, p); return;
     }
-    if (!q) { if (!bin) sfx.nope(); this.back = { p: t.tray, x: p.x, y: p.y, tx: this.pos(t).x, t: 0 }; return; }
+    if (!q) { if (!bin) sfx.nope(); this.back = { p: t.tray, x: p.x, y: p.y, tx: this.pos(t).x, ty: this.pos(t).y, t: 0 }; return; }
     const o = cellAt(this.v, q.x, q.y); if (o && this.seat(o, t.tray)) { this.done(o, p); return; }
     if (o) this.toss(o); const s = this.v.length && !touches(this.v, q.x, q.y) ? freeSpot(this.v, q.x, q.y) : q; if (!s) { sfx.nope(); return; }
     const c: Cell = { x: s.x, y: s.y, p: t.tray.id }; this.v.push(c); const a = this.a(c); a.x = (p.x - OX) / CELL - c.x; a.y = (p.y - OY) / CELL - c.y; a.k = 1.25; this.placed++; this.done(c, p);
@@ -110,7 +110,7 @@ export class Garage {
     at(g, OX, OY, () => drawVehicle(g, this.v, { t: this.t, hide: dc, run: this.start ? 1 : 0, mood: this.start ? 1 : 0, spin: () => (this.start ? this.t * 9 : 0), on: (c) => this.a(c).on, off: (i) => { const c = this.v[i], a = this.a(c), w = loose.has(c) || this.armed ? Math.sin(this.t * 13 + i * 2) * 0.035 : 0; return { x: a.x + w, y: a.y + rumble + (loose.has(c) ? Math.sin(this.t * 4 + i) * 0.04 : 0), k: a.k }; } }));
     for (const b of this.btns) b.draw(g);
     for (const f of this.falls) at(g, f.x, f.y, () => { const [c, d] = paint(part(f.c.p), f.c.c); part(f.c.p).draw(g, { t: this.t, c, d, on: 0, run: 0, spin: 0, mood: 0 }); }, f.a);
-    if (this.back) { const q = ease(this.back.t); this.drawPart(g, this.back.p, this.back.x + (this.back.tx - this.back.x) * q, this.back.y + (TY - this.back.y) * q, 1); }
+    if (this.back) { const q = ease(this.back.t); this.drawPart(g, this.back.p, this.back.x + (this.back.tx - this.back.x) * q, this.back.y + (this.back.ty - this.back.y) * q, 0.8); }
     if (it && this.drag.active) { const q = this.drag.at; g.save(); g.globalAlpha = 0.25; circle(g, q.x + 6, q.y + 14, 46, C.ink, 0); g.restore(); if ('tray' in it) this.drawPart(g, it.tray, q.x, q.y, 1.12); else at(g, q.x, q.y, () => drawVehicle(g, [{ ...it.cell, x: 0, y: 0 }], { t: this.t }), 0, 1.12); }
     this.fx.draw(g); if (this.idle > 5 && !this.placed && !this.start && !target) this.ghost(g);
   }
@@ -120,9 +120,9 @@ export class Garage {
   }
   private trayDraw(g: G, v: View) {
     const col = TCOL[this.tab]; for (let i = 0; i < 5; i++) { const y = 166 + i * 92, on = i === this.tab; box(g, v.x - 20, y - 41, 164 - v.x - (on ? -6 : 16), 82, 18, TCOL[i], 5); if (on) { rr(g, v.x - 14, y - 35, 176 - v.x - 20, 70, 14); ink(g, null, 5, C.white); } at(g, on ? 78 : 72, y, () => this.tabIcon(g, i), 0, on ? 0.86 + Math.sin(this.t * 4) * 0.03 : 0.74); }
-    g.fillStyle = C.redD; g.fillRect(v.x, 590, v.w, v.y + v.h - 590); line(g, [v.x, 590, v.x + v.w, 590], C.ink, 6); g.fillStyle = C.red; g.fillRect(v.x, 593, v.w, 12); box(g, 146, 606, 908, 170, 22, col, 5);
-    this.shown().forEach((p, i) => { const k = pop(this.tabJ / 0.28 - i * 0.09), sel = this.drag.selected, on = !!sel && 'tray' in sel && sel.tray === p; at(g, slotX(i), TY, () => { if (on) glow(g, 0, 0, 105, '255,243,168', 1); box(g, -68, -70, 136, 140, 20, on ? C.glow : C.cream, on ? 7 : 4); this.drawPart(g, p, 0, 0, on ? 1.12 + Math.sin(this.t * 8) * 0.05 : 1.08); }, 0, Math.max(0.01, k)); });
-    const n = Math.ceil(this.list().length / PER); for (let i = 0; i < n; i++) circle(g, 600 + (i - (n - 1) / 2) * 28, 786, i === this.page[this.tab] ? 9 : 6, i === this.page[this.tab] ? C.yellow : C.cream, 3);
+    g.fillStyle = C.redD; g.fillRect(v.x, 590, v.w, v.y + v.h - 590); line(g, [v.x, 590, v.x + v.w, 590], C.ink, 6); g.fillStyle = C.red; g.fillRect(v.x, 593, v.w, 12); box(g, 124, 603, 952, 192, 22, col, 5);
+    this.shown().forEach((p, i) => { const k = pop(this.tabJ / 0.28 - i * 0.05), sel = this.drag.selected, on = !!sel && 'tray' in sel && sel.tray === p; at(g, slotX(i), slotY(i), () => { if (on) glow(g, 0, 0, 78, '255,243,168', 1); box(g, -45, -43, 90, 86, 16, on ? C.glow : C.cream, on ? 6 : 4); this.drawPart(g, p, 0, 0, on ? 0.78 + Math.sin(this.t * 8) * 0.04 : 0.74); }, 0, Math.max(0.01, k)); });
+    const n = Math.ceil(this.list().length / PER); for (const b of this.btns) if (b.icon === 'prev' || b.icon === 'next') b.visible = n > 1; for (let i = 0; n > 1 && i < n; i++) circle(g, 600 + (i - (n - 1) / 2) * 28, 786, i === this.page[this.tab] ? 9 : 6, i === this.page[this.tab] ? C.yellow : C.cream, 3);
   }
   private tabIcon(g: G, i: number) { const d = (id: string, x: number, y: number, k: number) => { const p = part(id), [c, e] = paint(p); at(g, x, y, () => p.draw(g, { t: this.t, c, d: e, on: 0, run: 0, spin: this.t * 0.6, mood: 0 }), 0, k); }; if (i === 0) { d('metal', -22, 16, 0.5); d('wood', 22, 16, 0.5); d('beam', 0, -24, 0.6); } else if (i === 1) d('carcab', 0, 0, 0.92); else if (i === 2) d('wbig', 0, 0, 0.85); else if (i === 3) d('gas', 0, 2, 0.95); else { d('disco', -20, -2, 0.72); d('horn', 24, 8, 0.6); } }
 }

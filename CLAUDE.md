@@ -28,3 +28,9 @@ Tablet-App (iPad, PWA) für Kinder ab 5 **ohne Lesekenntnisse**, oft mit null To
 
 ## Prüfen
 `npx tsc --noEmit` · `WORLD=<id> npx vitest run tests/worlds.test.ts` · Bildschirmfoto: `npx vite --port 51xx &` dann `node tools/shot.mjs 51xx name=/l/<level-id>@600,400;w500` → `shots/name.png` ansehen.
+
+## Maschinen-Physik
+- Wasser ist eine Teilchen-Flüssigkeit (`src/machine/fluid.ts`): staut sich, fließt, treibt Räder, hebt Schwimmkörper. Becken, Wanne, Boot und Eimer nehmen Teilchen auf (`fluid.take`) und führen einen Füllstand.
+- Ein Teil, das auf „etwas trifft mich“ reagiert, prüft `heavy(o)` oder `solid(o)`, nie `kind === 'ball'`. `tests/physics.test.ts` prüft die Matrix Gegenstand × Auslöser; neue Gegenstände dort eintragen.
+- Strom: `links()` verbindet Teile in Reichweite automatisch, selbst gesteckte Kabel gehen vor. Schalter und Relais haben `pass`, Relais zusätzlich `ctl` (Steueranschluss).
+- Nach Änderungen an der Physik `tests/machine.test.ts` laufen lassen und wacklige Level neu suchen (`tools/mine.mjs`, Salz mit `W` am Anfang = Wasser).

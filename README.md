@@ -16,10 +16,12 @@ Technik-Rätsel und freies Basteln für Kinder ab 5 Jahren, ganz ohne Lesen. Fü
 | Zahnräder | 60 | Drehrichtung, Größe, Riemen |
 | Licht und Spiegel | 60 | Spiegel, Farben, Prisma |
 | Roboter steuern | 60 | Erstes Programmieren mit Pfeilkarten und Schleifen |
-| Freie Werkstatt | ∞ | Eigene Maschinen aus über 60 Bauteilen, acht Werkbänke |
+| Freie Werkstatt | ∞ | Eigene Maschinen aus über 80 Bauteilen, Kabel selbst stecken (Schalter, Relais, Lichtschranke), zehn Werkbänke |
 | Fahrzeuge erfinden | ∞ | Fahrzeug bauen und durch die Landschaft fahren |
 
 Drei Stufen (ab 5, 6–7, ab 8), erkennbar am kleinen, mittleren und großen Roboter. Nichts ist gesperrt.
+
+Gedacht für das Querformat. Im Hochformat läuft alles, aber kleiner; ein sich drehendes Tablet weist darauf hin.
 
 ## Für kleine Hände gemacht
 

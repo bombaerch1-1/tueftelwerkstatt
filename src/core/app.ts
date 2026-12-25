@@ -1,5 +1,5 @@
 import { H, W, type Pt, type Scene, type View } from './types';
-import { C } from './art';
+import { C, at, box, circle, poly } from './art';
 import { sfx } from './sfx';
 
 /** Vollbild-Canvas, Skalierung, Eingabe und Szenenwechsel mit Zahnrad-freundlicher Blende. */
@@ -39,6 +39,12 @@ export class App {
     const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = C.paper; g.fillRect(0, 0, this.cv.width, this.cv.height);
     g.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
     if (this.scene) { g.save(); this.scene.draw(g, this.view); g.restore(); }
+    if (this.view.h > 1500) turnHint(g, this.view);
     if (this.fade > 0) { g.globalAlpha = Math.min(1, this.fade); g.fillStyle = C.cream; g.fillRect(this.view.x, this.view.y, this.view.w, this.view.h); g.globalAlpha = 1; }
   }
+}
+/** Hochformat: Das Spiel läuft weiter, ein sich drehendes Tablet zeigt, dass quer mehr Platz ist. */
+function turnHint(g: CanvasRenderingContext2D, v: View) {
+  const t = (performance.now() / 1000) % 4, a = t < 1 ? 0 : t < 2 ? (t - 1) * (t - 1) * (3 - 2 * (t - 1)) : 1, y = v.y / 2, k = Math.min(1.5, -v.y / 260);
+  at(g, W / 2, y, () => { at(g, 0, 0, () => { box(g, -52, -74, 104, 148, 16, C.dark, 6); box(g, -40, -60, 80, 116, 6, C.sky, 4); circle(g, 0, 65, 4, C.cream, 0); }, a * Math.PI / 2); g.beginPath(); g.arc(0, 0, 112, -2.3, -0.8); g.lineWidth = 16; g.strokeStyle = C.ink; g.lineCap = 'round'; g.stroke(); g.lineWidth = 8; g.strokeStyle = C.yellow; g.stroke(); poly(g, [98, -58, 58, -72, 92, -100], C.yellow, 5); }, 0, k);
 }

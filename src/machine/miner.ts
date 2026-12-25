@@ -3,6 +3,7 @@ import { audit, run } from './check';
 import { FAMILY, PARTS } from './parts';
 import type { MachineLevel } from './puzzle';
 import { FLOOR, Sim, inst, type Placed } from './sim';
+import type { Drop } from './fluid';
 
 /** Baut Kettenreaktionen Schritt für Schritt entlang der echten Flugbahn. Nur Entwicklungswerkzeug (tools/mine.mjs). */
 interface TP { x: number; y: number; vx: number; vy: number; t: number }
@@ -11,8 +12,11 @@ const clash = (id: string, x: number, y: number, all: Placed[], pad = 8) => { co
 const inside = (id: string, x: number, y: number) => { const d = boxOf(id); return x - d.w / 2 > 45 && x + d.w / 2 < 1155 && y - d.h / 2 > 122 && y + d.h / 2 <= FLOOR + 1; };
 const snap = (v: number) => Math.round(v / 10) * 10;
 function trace(p: Placed[], mover: number): TP[] {
-  const s = new Sim(p.map(inst)), out: TP[] = [], m = s.parts[mover]; let last: any = null;
-  while (!s.over && s.t < 12) { s.step(); let b: any = null; if (m.def.cat === 'wasser') { if (out.length && last?.u.dead) break; if (!last || last.u.dead) last = s.t > 1 ? s.dyn.filter((d) => d.u.kind === 'drop').pop() : null; b = last?.b; } else { b = m.bodies[m.def.id.startsWith('pend') ? 1 : 0]; if ((b?.getUserData() as any)?.dead) break; } if (b) { const q = b.getPosition(), v = b.getLinearVelocity(); out.push({ x: q.x * 40, y: q.y * 40, vx: v.x, vy: v.y, t: s.t }); } }
+  const s = new Sim(p.map(inst)), out: TP[] = [], m = s.parts[mover];
+  if (m.def.cat === 'wasser') { // einem Tropfen folgen
+    let d: Drop | undefined; while (s.t < 9) { s.step(); if (!d && s.t > 1) d = s.fluid.p[s.fluid.p.length - 1]; if (!d) continue; if (d.dead) break; out.push({ x: d.x, y: d.y, vx: (d.vx * 60) / 40, vy: (d.vy * 60) / 40, t: s.t }); } return out;
+  }
+  while (!s.over && s.t < 12) { s.step(); const b = m.bodies[m.def.id.startsWith('pend') ? 1 : 0]; if ((b?.getUserData() as any)?.dead) break; if (b) { const q = b.getPosition(), v = b.getLinearVelocity(); out.push({ x: q.x * 40, y: q.y * 40, vx: v.x, vy: v.y, t: s.t }); } }
   return out;
 }
 export function attempt(seed: string, tier: 1 | 2 | 3, use: Record<string, number>): MachineLevel | null {
