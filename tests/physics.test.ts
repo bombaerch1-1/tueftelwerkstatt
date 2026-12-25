@@ -20,6 +20,14 @@ describe('Schwimmen und Sinken', () => {
     const s = tub(['steel', 500, 470]); expect(y(s, 'tub')).toBeLessThan(565); expect(y(s, 'steel')).toBeLessThan(590);
     expect(y(tub(['bowl', 500, 380]), 'tub')).toBeGreaterThan(590);
   });
+  it('Badewanne unter dem Hahn: Wasserspiegel steigt, Ente schwimmt aufrecht auf, Stahl bleibt unten, Überschuss läuft über', () => {
+    const run = (id: string, t: number) => go([['tap', 250, 300], ['tub', 250, 607], [id, 285, 590]], t);
+    const a = run('duck', 1), b = run('duck', 12), duck = b.parts[2].bodies[0];
+    expect(b.parts[1].w).toBe(1); expect(y(b, 'duck')).toBeLessThan(y(a, 'duck') - 30); expect(Math.cos(duck.getAngle())).toBeGreaterThan(0.9);
+    expect(y(run('steel', 12), 'steel')).toBeGreaterThan(615);
+    expect(b.dyn.filter((d) => d.u.kind === 'drop').some((d) => Math.abs(d.b.getPosition().x * S - 250) > 85)).toBe(true);
+    expect(b.dyn.filter((d) => d.u.kind === 'drop').length).toBeLessThan(30);
+  });
   it('Im vollen Eimer schwimmt die Ente', () => expect(y(go([['tap', 594, 200], ['bucket', 600, 605], ['duck', 600, 440]], 12), 'duck')).toBeLessThan(600));
 });
 describe('Energie', () => {

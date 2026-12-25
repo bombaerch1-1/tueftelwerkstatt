@@ -22,14 +22,37 @@ export function drawRoom(g: G, v: View, wall: string, floor: string = C.woodD) {
   g.fillStyle = 'rgba(29,58,69,.10)'; for (let x = Math.floor(v.x / 60) * 60; x < v.x + v.w; x += 60) for (let y = Math.floor(v.y / 60) * 60 + 20; y < FLOOR - 10; y += 60) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
   g.fillStyle = floor; g.fillRect(v.x, FLOOR, v.w, v.y + v.h - FLOOR); line(g, [v.x, FLOOR + 2, v.x + v.w, FLOOR + 2], C.ink, 5);
 }
+/** Tropfen verschmelzen beim Zeichnen zu einem Strahl oder einer Pfütze: Nachbarn werden mit runden Strichen verbunden. */
+export function drawWater(g: G, sim: Sim) {
+  const d = sim.dyn.filter((q) => q.u.kind === 'drop').map(({ b, u }) => { const p = b.getPosition(), v = b.getLinearVelocity(); return { x: p.x * S, y: p.y * S, px: p.x * S, py: p.y * S, vx: v.x, vy: v.y, u, n: 0 }; }); if (!d.length) return;
+  type D = (typeof d)[number]; const jet = (a: D, c: D) => Math.hypot(a.px - c.px, a.py - c.py) < 95 && Math.abs(a.vx - c.vx) < 2.5 && Math.abs(a.vy - c.vy) < 5;
+  // Aufeinanderfolgende Tropfen eines Hahns: Zittern herausmitteln
+  const by = new Map<Inst, D[]>(); for (const a of d) if (a.u.src) { const l = by.get(a.u.src) ?? []; l[a.u.q!] = a; by.set(a.u.src, l); }
+  const next = (a: D, k: number) => { const c = a.u.src && by.get(a.u.src)![a.u.q! + k]; return c && jet(a, c) ? c : null; };
+  for (const a of d) { const p = next(a, -1), q = next(a, 1); if (p && q) { a.x = (p.px + a.px + q.px) / 3; a.y = (p.py + a.py + q.py) / 3; } }
+  const W = [12, 15, 20], ln: number[][] = [[], [], []], dots: number[] = [];
+  for (let i = 0; i < d.length; i++) {
+    const a = d[i], f = next(a, 1);
+    for (let k = i + 1; k < d.length; k++) { const c = d[k], e = Math.hypot(a.px - c.px, a.py - c.py); if (e < 28) { ln[2].push(a.x, a.y, c.x, c.y); a.n++; c.n++; } }
+    if (f) { const e = Math.hypot(a.px - f.px, a.py - f.py); if (e >= 28) { ln[e < 48 ? 1 : 0].push(a.x, a.y, f.x, f.y); a.n++; f.n++; } }
+  }
+  // Der vorige Tropfen ist schon im Wasser aufgegangen: Strahl bis zur Oberfläche verlängern
+  for (const a of d) if (a.u.src && a.u.q! > 0 && !by.get(a.u.src)![a.u.q! - 1] && Math.abs(a.vx) < 1.5 && a.vy > 6) { ln[0].push(a.x, a.y, a.x + (a.vx * S) / 12, Math.min(FLOOR - 8, a.y + (a.vy * S) / 12)); a.n++; }
+  for (const a of d) if (!a.n) dots.push(a.x, a.y);
+  g.lineCap = 'round';
+  for (const [o, c] of [[6, C.blueD], [0, C.water]] as const) {
+    g.strokeStyle = g.fillStyle = c;
+    ln.forEach((l, i) => { if (!l.length) return; g.lineWidth = W[i] + o; g.beginPath(); for (let q = 0; q < l.length; q += 4) { g.moveTo(l[q], l[q + 1]); g.lineTo(l[q + 2], l[q + 3]); } g.stroke(); });
+    g.beginPath(); for (let q = 0; q < dots.length; q += 2) { g.moveTo(dots[q] + 8 + o / 2, dots[q + 1]); g.arc(dots[q], dots[q + 1], 8 + o / 2, 0, 7); } g.fill();
+  }
+}
 export function drawScene(g: G, parts: Inst[], sim: Sim | null, t: number, skip?: Inst | null, drag?: { x: number; y: number }) {
   const pos = (i: Inst) => (i === skip && drag ? drag : i);
   const lk = sim ? sim.wires : links(parts.map((p) => (p === skip && drag ? Object.assign(Object.create(p), { x: drag.x, y: drag.y, __o: p }) : p)) as Inst[]);
   drawWires(g, lk as [Inst, Inst][], t, pos);
   for (const p of parts) if (p !== skip && !p.def.free) drawInst(g, p, t);
   if (sim) {
-    for (const [r, c] of [[13, C.blueD], [10, C.water]] as const) { g.fillStyle = c; g.beginPath(); for (const { b, u } of sim.dyn) if (u.kind === 'drop') { const p = b.getPosition(); g.moveTo(p.x * S + r, p.y * S); g.arc(p.x * S, p.y * S, r, 0, 7); } g.fill(); }
-    g.fillStyle = C.waterL; g.beginPath(); for (const { b, u } of sim.dyn) if (u.kind === 'drop') { const p = b.getPosition(); g.moveTo(p.x * S, p.y * S - 3); g.arc(p.x * S - 3, p.y * S - 3, 3.5, 0, 7); } g.fill();
+    drawWater(g, sim);
   }
   for (const p of parts) if (p !== skip && p.def.free) drawInst(g, p, t);
 }

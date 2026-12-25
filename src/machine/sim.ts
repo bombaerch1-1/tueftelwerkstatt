@@ -8,11 +8,11 @@ export const S = 40;
 export const FLOOR = 655;
 export type Placed = [id: string, x: number, y: number];
 export type Kind = 'ball' | 'drop' | 'balloon' | 'thing' | 'static';
-export interface UD { it: Inst | null; kind: Kind; light: number; metal?: boolean; r: number; dead?: boolean }
+export interface UD { it: Inst | null; kind: Kind; light: number; metal?: boolean; r: number; dead?: boolean; /** Tropfen: Quelle und laufende Nummer, damit der Strahl zusammenhängend gezeichnet wird */ src?: Inst; q?: number }
 
 /** Ein aufgestelltes Bauteil. Ohne Simulation (Bauen) sind bodies leer und alles steht in Grundstellung. */
 export class Inst {
-  bodies: Body[] = []; on = false; done = false; n = 0; t = 0; a = 0; dx = 0; dy = 0; hidden = false; belt = 0;
+  bodies: Body[] = []; on = false; done = false; n = 0; t = 0; a = 0; dx = 0; dy = 0; hidden = false; belt = 0; /** Füllstand 0..1 */ w = 0;
   constructor(public def: Part, public x: number, public y: number) {}
   /** Lage von Körper i relativ zum Bauteil (für die Zeichnung). */
   pose(i: number, dx = 0, dy = 0) {
@@ -70,10 +70,12 @@ export class Sim {
     return this.dyn.filter(({ b, u }) => { if (u.dead) return false; const p = b.getPosition(); return Math.abs(p.x * S - cx) < w / 2 && Math.abs(p.y * S - cy) < h / 2; });
   }
   kill(b: Body) { const i = this.dyn.findIndex((d) => d.b === b); if (i < 0) return; this.dyn[i].u.dead = true; this.dyn.splice(i, 1); this.world.destroyBody(b); }
-  drop(x: number, y: number, vx = 0, vy = 2) {
+  /** Volles Gefäß: was oben hineinläuft, läuft abwechselnd links und rechts über den Rand. */
+  spill(it: Inst, x: number, hw: number, y: number) { const d = ++it.dx % 2 ? -1 : 1; this.drop(x + d * (hw + 12), y, d * 0.8, 0.5); }
+  drop(x: number, y: number, vx = 0, vy = 2, src?: Inst) {
     if (this.dyn.length > 190) { const o = this.dyn.find((d) => d.u.kind === 'drop'); if (o) this.kill(o.b); else return; }
     const b = this.world.createBody({ type: 'dynamic', position: new Vec2(x / S, y / S), linearVelocity: new Vec2(vx, vy), fixedRotation: true });
-    const u: UD = { it: null, kind: 'drop', light: 0.7, r: 9 }; b.setUserData(u); b.createFixture({ shape: new Circle(new Vec2(0, 0), 8 / S), density: 0.7, friction: 0, restitution: 0.12 }); this.dyn.push({ b, u });
+    const u: UD = { it: null, kind: 'drop', light: 0.7, r: 9, src, q: src ? src.n++ : 0 }; b.setUserData(u); b.createFixture({ shape: new Circle(new Vec2(0, 0), 8 / S), density: 0.7, friction: 0, restitution: 0.12 }); this.dyn.push({ b, u });
   }
   finish(it: Inst) { if (!it.done) { it.done = true; it.t = 0; this.sfx?.good(); this.fx?.sparks(it.x, it.y, 14); } }
   /** Freie Sicht zwischen zwei Punkten? Feste Wände halten den Wind auf (die Teile a und b selbst zählen nicht). */
@@ -83,17 +85,18 @@ export class Sim {
   /** Liegt der Punkt (Meter) im trockenen Inneren einer schwimmenden Wanne? */
   inHull(p: Vec2, not?: Body) { return this.parts.some((q) => { const h = q.def.hull, b = q.bodies[0]; if (!h || !b || b === not || q.on) return false; const l = b.getLocalPoint(p); return Math.abs(l.x * S) < h.w / 2 && Math.abs(l.y * S) < h.h / 2 + 12; }); }
   /** Auftrieb nach Archimedes: Kraft = Gewicht des verdrängten Wassers. Eine Wanne verdrängt mit ihrem ganzen Rumpf, bis Wasser über den Rand läuft. */
-  float(w: Pool) {
+  float(w: Pool, tub?: Inst) {
     let any = false; if (w.bottom - w.top < 6) return any;
     for (const { b, u } of this.dyn) {
-      if (u.kind === 'drop' || u.dead || !b.isActive()) continue; const c = b.getPosition(); if (Math.abs(c.x * S - w.x) > w.hw || c.y * S > w.bottom + 10) continue;
+      if (u.kind === 'drop' || u.dead || !b.isActive() || (tub && u.it === tub)) continue; const c = b.getPosition(); if (Math.abs(c.x * S - w.x) > w.hw || c.y * S > w.bottom + 10) continue;
       let y0 = 1e9, y1 = -1e9, A = 0; for (let f = b.getFixtureList(); f; f = f.getNext()) { const q = new AABB(); f.getShape().computeAABB(q, b.getTransform(), 0); y0 = Math.min(y0, q.lowerBound.y); y1 = Math.max(y1, q.upperBound.y); }
       const top = w.top / S, k = Math.min(1, (y1 - top) / (y1 - y0)); if (k <= 0) continue;
       const h = u.it?.def.hull;
       if (h && !u.it!.on) { const rim = Math.max(b.getWorldPoint(new Vec2(-h.w / 2 / S, -h.h / 2 / S)).y, b.getWorldPoint(new Vec2(h.w / 2 / S, -h.h / 2 / S)).y); /* Wasser braucht Zeit zum Einlaufen: kurzes Eintauchen übersteht die Wanne */ u.it!.n = rim > top + 0.05 ? u.it!.n + 1 / 60 : 0; if (u.it!.n > 0.5) { u.it!.on = true; this.sfx?.splash(); } else A = (h.w * h.h * 0.9) / S / S; }
-      else if (h || this.inHull(c, b)) continue; /* vollgelaufene Wanne sinkt; was trocken in der Wanne liegt, hat keinen Auftrieb */
+      else if (h || (!tub && this.inHull(c, b))) continue; /* vollgelaufene Wanne sinkt; was trocken in der Wanne liegt, hat keinen Auftrieb */
       if (!A) { A = this.area.get(b) ?? 0; if (!A) { for (let f = b.getFixtureList(); f; f = f.getNext()) { const m = { mass: 0, center: new Vec2(), I: 0 }; f.getMassData(m); A += f.getDensity() ? m.mass / f.getDensity() : 0; } this.area.set(b, A); } }
-      any = true; b.applyForceToCenter(new Vec2(0, -WATER * A * k * 20), true); const v = b.getLinearVelocity(); b.setLinearVelocity(new Vec2(v.x * (1 - 0.02 * k), v.y * (1 - 0.05 - 0.09 * k))); b.setAngularVelocity(b.getAngularVelocity() * (1 - 0.05 * k));
+      any = true; b.applyForceToCenter(new Vec2(0, -WATER * A * k * 20), true); /* Gegenkraft: was in der Wanne schwimmt, lastet auf ihr */ tub?.bodies[0].applyForceToCenter(new Vec2(0, WATER * A * k * 20), true); const v = b.getLinearVelocity(); b.setLinearVelocity(new Vec2(v.x * (1 - 0.02 * k), v.y * (1 - 0.05 - 0.09 * k))); b.setAngularVelocity(b.getAngularVelocity() * (1 - 0.05 * k));
+      if (u.it?.def.id === 'duck') b.applyTorque(-14 * k * (Math.sin(b.getAngle()) + (Math.cos(b.getAngle()) < -0.9 ? 0.4 : 0)), true); // Schwerpunkt unten: richtet sich auf
       if (h) b.applyTorque(-600 * k * Math.sin(b.getAngle()), true);
     }
     return any;
