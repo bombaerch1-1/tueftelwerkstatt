@@ -101,7 +101,7 @@ export function scenery(g: G, sim: Sim, x0: number, x1: number, t: number) {
 export function terrain(g: G, sim: Sim, x0: number, x1: number, yb: number, t: number) {
   const p = PAL[sim.theme], a = Math.floor(x0 * 4) / 4, top: number[] = []; for (let x = a; x <= x1 + 0.3; x += 0.25) top.push(x * 90, sim.ground(x) * 90);
   // Wasserflächen
-  g.fillStyle = sim.theme === 3 ? 'rgba(141,108,194,.75)' : 'rgba(70,180,232,.8)'; let run: number[] = [];
+  g.fillStyle = 'rgba(70,180,232,.8)'; let run: number[] = [];
   const flush = () => { if (run.length > 2) { g.beginPath(); g.moveTo(run[0], run[1]); for (let i = 2; i < run.length; i += 2) g.lineTo(run[i], run[i + 1]); for (let i = run.length - 2; i >= 0; i -= 2) g.lineTo(run[i], sim.ground(run[i] / 90) * 90 + 6); g.closePath(); g.fill(); g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.moveTo(run[0], run[1]); for (let i = 2; i < run.length; i += 2) g.lineTo(run[i], run[i + 1]); g.stroke(); } run = []; };
   for (let x = a; x <= x1 + 0.3; x += 0.25) { const w = sim.water(x); if (w === null || w > sim.ground(x) + 0.05) flush(); else run.push(x * 90, w * 90 + S(x * 3 + t * 3) * 3); } flush();
   const path = () => { g.beginPath(); g.moveTo(top[0], top[1]); for (let i = 2; i < top.length; i += 2) g.lineTo(top[i], top[i + 1]); };

@@ -42,6 +42,8 @@ export class Sim {
   }
   n(id: string) { return this.f[id] ?? 0; }
   get x() { return this.body.getPosition().x; } get y() { return this.body.getPosition().y; } get angle() { return this.body.getAngle(); } get vx() { return this.body.getLinearVelocity().x; }
+  /** Auf dem Mond gibt es keine Luft: Segel, Propeller, Flügel, Ballon und Fallschirm haben dort nichts zum Abstützen. */
+  wind(id: string) { return this.theme === 3 ? 0 : this.n(id); }
   /** Weltposition einer Zelle */
   at(cx: number, cy: number) { return this.body.getWorldPoint(new Vec2(cx - this.cx, cy - this.cy)); }
 
@@ -100,7 +102,7 @@ export class Sim {
     }
   }
   /** Wasseroberfläche (oder null) */
-  water(x: number): number | null { const c = this.chunk(Math.floor(x / LEN)), u = x - c.i * LEN; return c.f === 'puddles' && ((u > 4.6 && u < 9.4) || (u > 14.6 && u < 20.4)) ? 0.16 : c.f === 'bridge' && u > 6.5 && u < 19.5 ? 1.25 : null; }
+  water(x: number): number | null { if (this.theme === 3 || this.theme === 4) return null; /* Mond: kein flüssiges Wasser; Unterwasser: überall Wasser */ const c = this.chunk(Math.floor(x / LEN)), u = x - c.i * LEN; return c.f === 'puddles' && ((u > 4.6 && u < 9.4) || (u > 14.6 && u < 20.4)) ? 0.16 : c.f === 'bridge' && u > 6.5 && u < 19.5 ? 1.25 : null; }
   slope(x: number, d = 0.9) { return Math.atan2(this.ground(x + d) - this.ground(x - d), 2 * d); }
   private stream(x: number) {
     const a = Math.floor((x - 24) / LEN), b = Math.floor((x + 32) / LEN);
@@ -141,12 +143,12 @@ export class Sim {
   // ---------- Fahren ----------
   emit(k: Ev['k'], x: number, y: number, v = 1) { if (this.events.length < 40) this.events.push({ k, x, y, v }); }
   trigger() {
-    if (this.rescue) return; this.act = this.n('rocket') || this.n('balloon') ? 2.4 : 1.8;
+    if (this.rescue) return; this.act = this.n('rocket') || this.wind('balloon') ? 2.4 : 1.8;
     const b = this.body, v = b.getLinearVelocity();
-    if (!this.hasAct || this.n('umbrella')) { if (this.grounded) this.launch(v.x, -Math.sqrt(this.th.g * 2 * 1.1)); }
-    if (this.n('wings') && this.above() < 5) this.launch(v.x + 1, -Math.sqrt(this.th.g * 2 * 1.7));
-    if (this.n('sail')) this.launch(v.x + 3.5, Math.min(v.y, -1));
-    if (this.n('chute') && this.above() < 4) this.launch(v.x, -Math.sqrt(this.th.g * 2 * 2.4));
+    if (!this.hasAct || this.n('umbrella') || (this.theme === 3 && !this.n('rocket'))) { if (this.grounded) this.launch(v.x, -Math.sqrt(this.th.g * 2 * 1.1)); }
+    if (this.wind('wings') && this.above() < 5) this.launch(v.x + 1, -Math.sqrt(this.th.g * 2 * 1.7));
+    if (this.wind('sail')) this.launch(v.x + 3.5, Math.min(v.y, -1));
+    if (this.wind('chute') && this.above() < 4) this.launch(v.x, -Math.sqrt(this.th.g * 2 * 2.4));
   }
   private launch(x: number, y: number) { for (const b of [this.body, ...this.wheels.map((w) => w.b)]) b.setLinearVelocity(new Vec2(x, y)); this.emit('hop', this.x, this.y + this.low); }
   above() { return this.ground(this.x) - (this.y + this.low); }
@@ -164,14 +166,14 @@ export class Sim {
     const vt = this.vmax * (this.go < 0 ? 0.65 : 1) * this.go, pow = (this.vmax - 4.5) / 8, wet = this.water(this.x) !== null && this.y + this.low > this.water(this.x)!;
     for (const w of this.wheels) { const r = w.p.r!; w.j.setMotorSpeed(pressed ? (vt * (wet ? 0.75 : 1)) / r : 0); w.j.setMaxMotorTorque(((M * G * r) / this.wheels.length) * (pressed ? 0.85 + pow * 0.5 : 0.12)); }
     const F = (x: number, y: number) => b.applyForceToCenter(new Vec2(x, y), true), ca = Math.cos(b.getAngle()), sa = Math.sin(b.getAngle()), v = vel.x;
-    if (pressed && this.n('prop') && v * dir < this.vmax + 3) F(M * 2.2 * Math.min(3, this.n('prop')) * dir, 0);
-    if (pressed && this.n('sail') && v * dir < this.vmax + 1) F(M * 0.8 * dir, 0);
+    if (pressed && this.wind('prop') && v * dir < this.vmax + 3) F(M * 2.2 * Math.min(3, this.wind('prop')) * dir, 0);
+    if (pressed && this.wind('sail') && v * dir < this.vmax + 1) F(M * 0.8 * dir, 0);
     if (this.act > 0 && this.n('rocket') && v < 17) F(M * 11 * ca, M * 11 * sa - M * G * 0.12);
     // Auftrieb
-    const h = this.above(), nb = Math.min(3, this.n('balloon'));
+    const h = this.above(), nb = Math.min(3, this.wind('balloon'));
     if (nb) { F(0, -M * G * 0.13 * nb); if (this.act > 0 && h < 5 && vel.y > -3.2) F(0, -M * G * 1.5); else if (vel.y > 2.4) F(0, -M * G * 0.9); if (pressed && !this.grounded && v * dir < 4) F(M * 4 * dir, 0); }
-    if (this.n('wings') && h < 6) F(0, -M * G * clamp((v / 9) ** 2 * 0.5 * this.n('wings'), 0, 0.7));
-    this.chute = this.n('chute') && !this.grounded && h > 0.8 && vel.y > 0.6 ? 0.4 : Math.max(0, this.chute - dt); if (this.chute > 0 && vel.y > 1.6) F(0, -M * G * 1.6);
+    if (this.wind('wings') && h < 6) F(0, -M * G * clamp((v / 9) ** 2 * 0.5 * this.wind('wings'), 0, 0.7));
+    this.chute = this.wind('chute') && !this.grounded && h > 0.8 && vel.y > 0.6 ? 0.4 : Math.max(0, this.chute - dt); if (this.chute > 0 && vel.y > 1.6) F(0, -M * G * 1.6);
     if (h > 9 && vel.y < 0) F(0, M * G * 1.5);
     // Balance: die Karosserie folgt sanft dem Hang
     const target = clamp(this.slope(this.x, Math.max(0.9, this.halfW * 0.8)), -0.65, 0.65) * (h < 2.5 ? 1 : 0.2), err = wrap(b.getAngle() - target);

@@ -1,4 +1,4 @@
-import { Body, Box, Chain, Circle, Contact, Polygon, RevoluteJoint, Vec2, World, type Fixture, type FixtureOpt } from 'planck';
+import { AABB, Body, Box, Chain, Circle, Contact, Polygon, RevoluteJoint, Vec2, World, type Fixture, type FixtureOpt } from 'planck';
 import type { Sfx } from '../core/sfx';
 import type { Fx } from '../core/fx';
 import { PARTS, type Part } from './parts';
@@ -21,6 +21,10 @@ export class Inst {
   }
 }
 export const inst = (p: Placed) => { const d = PARTS[p[0]]; if (!d) throw new Error('Unbekanntes Teil: ' + p[0]); return new Inst(d, p[1], p[2]); };
+/** Dichte von Wasser: Holz (1) schwimmt tief, Ente und Gummiball höher, Stahl (4) und Bowlingkugel (3) sinken. */
+export const WATER = 1.2;
+/** Wasserfläche in einem Becken (Pixel): Mitte x, halbe Breite, Oberfläche, Grund */
+export interface Pool { x: number; hw: number; top: number; bottom: number }
 export const REACH = 300;
 export function links(all: Inst[]) {
   const out: [Inst, Inst][] = [];
@@ -30,7 +34,7 @@ export function links(all: Inst[]) {
 
 export class Sim {
   world = new World({ gravity: new Vec2(0, 20), allowSleep: true }); t = 0; dyn: { b: Body; u: UD }[] = []; wires: [Inst, Inst][];
-  private ev: (() => void)[] = []; private quiet = 0; private acc = 0; bubbles = 0;
+  private area = new WeakMap<Body, number>(); private ev: (() => void)[] = []; private quiet = 0; private acc = 0; bubbles = 0;
   constructor(public parts: Inst[], public sfx?: Sfx, public fx?: Fx) {
     const g = this.world.createBody(); g.setUserData({ it: null, kind: 'static', light: 0, r: 0 } satisfies UD);
     g.createFixture({ shape: new Box(40, 1, new Vec2(15, FLOOR / S + 1), 0), friction: 0.5 });
@@ -72,12 +76,35 @@ export class Sim {
     const u: UD = { it: null, kind: 'drop', light: 0.7, r: 9 }; b.setUserData(u); b.createFixture({ shape: new Circle(new Vec2(0, 0), 8 / S), density: 0.7, friction: 0, restitution: 0.12 }); this.dyn.push({ b, u });
   }
   finish(it: Inst) { if (!it.done) { it.done = true; it.t = 0; this.sfx?.good(); this.fx?.sparks(it.x, it.y, 14); } }
+  /** Freie Sicht zwischen zwei Punkten? Feste Wände halten den Wind auf (die Teile a und b selbst zählen nicht). */
+  clear(a: Inst, x: number, y: number, b?: Inst) {
+    let ok = true; this.world.rayCast(new Vec2(a.x / S, a.y / S), new Vec2(x / S, y / S), (f) => { const u = this.ud(f); if (f.isSensor() || f.getBody().isDynamic() || u.it === a || (b && u.it === b) || /fan/.test(u.it?.def.id ?? '')) return -1; /* durch ein offenes Gebläse weht es hindurch */ ok = false; return 0; }); return ok;
+  }
+  /** Liegt der Punkt (Meter) im trockenen Inneren einer schwimmenden Wanne? */
+  inHull(p: Vec2, not?: Body) { return this.parts.some((q) => { const h = q.def.hull, b = q.bodies[0]; if (!h || !b || b === not || q.on) return false; const l = b.getLocalPoint(p); return Math.abs(l.x * S) < h.w / 2 && Math.abs(l.y * S) < h.h / 2 + 12; }); }
+  /** Auftrieb nach Archimedes: Kraft = Gewicht des verdrängten Wassers. Eine Wanne verdrängt mit ihrem ganzen Rumpf, bis Wasser über den Rand läuft. */
+  float(w: Pool) {
+    let any = false; if (w.bottom - w.top < 6) return any;
+    for (const { b, u } of this.dyn) {
+      if (u.kind === 'drop' || u.dead || !b.isActive()) continue; const c = b.getPosition(); if (Math.abs(c.x * S - w.x) > w.hw || c.y * S > w.bottom + 10) continue;
+      let y0 = 1e9, y1 = -1e9, A = 0; for (let f = b.getFixtureList(); f; f = f.getNext()) { const q = new AABB(); f.getShape().computeAABB(q, b.getTransform(), 0); y0 = Math.min(y0, q.lowerBound.y); y1 = Math.max(y1, q.upperBound.y); }
+      const top = w.top / S, k = Math.min(1, (y1 - top) / (y1 - y0)); if (k <= 0) continue;
+      const h = u.it?.def.hull;
+      if (h && !u.it!.on) { const rim = Math.max(b.getWorldPoint(new Vec2(-h.w / 2 / S, -h.h / 2 / S)).y, b.getWorldPoint(new Vec2(h.w / 2 / S, -h.h / 2 / S)).y); /* Wasser braucht Zeit zum Einlaufen: kurzes Eintauchen übersteht die Wanne */ u.it!.n = rim > top + 0.05 ? u.it!.n + 1 / 60 : 0; if (u.it!.n > 0.5) { u.it!.on = true; this.sfx?.splash(); } else A = (h.w * h.h * 0.9) / S / S; }
+      else if (h || this.inHull(c, b)) continue; /* vollgelaufene Wanne sinkt; was trocken in der Wanne liegt, hat keinen Auftrieb */
+      if (!A) { A = this.area.get(b) ?? 0; if (!A) { for (let f = b.getFixtureList(); f; f = f.getNext()) { const m = { mass: 0, center: new Vec2(), I: 0 }; f.getMassData(m); A += f.getDensity() ? m.mass / f.getDensity() : 0; } this.area.set(b, A); } }
+      any = true; b.applyForceToCenter(new Vec2(0, -WATER * A * k * 20), true); const v = b.getLinearVelocity(); b.setLinearVelocity(new Vec2(v.x * (1 - 0.02 * k), v.y * (1 - 0.05 - 0.09 * k))); b.setAngularVelocity(b.getAngularVelocity() * (1 - 0.05 * k));
+      if (h) b.applyTorque(-600 * k * Math.sin(b.getAngle()), true);
+    }
+    return any;
+  }
   turnOn(it: Inst) { if (!it.on) { it.on = true; this.sfx?.power(); this.fx?.sparks(it.x, it.y, 8); } }
   /** Feste Schrittweite, damit ein Bauwerk überall gleich abläuft. */
   update(dt: number) { this.acc = Math.min(this.acc + dt, 0.07); while (this.acc >= 1 / 60 - 1e-6) { this.acc -= 1 / 60; this.step(); } }
   step() {
     this.t += 1 / 60;
-    for (const [q, u] of this.wires) if (q.on && !u.on) this.turnOn(u);
+    // Ein Verbraucher läuft genau so lange, wie eine seiner Quellen Strom liefert.
+    for (const p of this.parts) if (p.def.use) { if (this.wires.some(([q, u]) => u === p && q.on)) this.turnOn(p); else p.on = false; }
     for (const p of this.parts) { p.t += 1 / 60; p.def.step?.(this, p); }
     this.world.step(1 / 60, 8, 4);
     const e = this.ev; this.ev = []; for (const f of e) f();

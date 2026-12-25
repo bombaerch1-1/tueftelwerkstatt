@@ -93,13 +93,14 @@ export function target(g: G, kind: TargetKind, x: number, y: number, s: number, 
         break;
       }
       case 'tub': {
-        if (fill > 0) { g.beginPath(); g.rect(-52, 6 - fill * 18, 104, fill * 18 + 6); ink(g, C.water, 0); }
-        const dy = 14 - fill * 30 + (done ? Math.sin(t * 4) * 4 : 0);
-        at(g, 0, dy, () => { circle(g, 0, 0, 18, C.yellow, 4); circle(g, 13, -18, 12, C.yellow, 4); poly(g, [23, -19, 36, -15, 23, -11], C.orange, 3); circle(g, 16, -21, 2.6, C.ink, 0); });
-        g.beginPath(); g.moveTo(-60, 6); g.lineTo(60, 6); g.quadraticCurveTo(58, 52, 34, 52); g.lineTo(-34, 52); g.quadraticCurveTo(-58, 52, -60, 6); g.closePath(); ink(g, C.white);
-        box(g, -66, -2, 132, 14, 7, C.metal, 4);
+        // Aufgeschnitten gezeichnet: Wasser steigt innen bis knapp unter den Rand, die Ente schwimmt obenauf
+        const wall = () => { g.beginPath(); g.moveTo(-58, 0); g.quadraticCurveTo(-56, 52, -34, 52); g.lineTo(34, 52); g.quadraticCurveTo(56, 52, 58, 0); g.closePath(); }, wy = 50 - fill * 36, bob = done ? Math.sin(t * 3) * 1.5 : 0;
         for (const d of [-1, 1]) circle(g, d * 34, 58, 8, C.yellow, 4);
-        if (done) for (let i = 0; i < 5; i++) circle(g, -44 + i * 22, -6 - ((t * 22 + i * 17) % 40), 4 + (i % 3) * 2, 'rgba(255,255,255,.8)', 2.5);
+        wall(); ink(g, C.cream, 0); g.save(); wall(); g.clip(); if (fill > 0) { g.fillStyle = C.waterL; g.fillRect(-60, wy, 120, 60); } g.restore();
+        at(g, 0, Math.min(wy - 5, 34) + bob, () => { circle(g, 0, 0, 16, C.yellow, 4); circle(g, 12, -17, 11, C.yellow, 4); poly(g, [21, -18, 33, -14, 21, -10], C.orange, 3); circle(g, 15, -20, 2.6, C.ink, 0); }, done ? Math.sin(t * 2) * 0.06 : 0);
+        if (fill > 0) { g.save(); wall(); g.clip(); g.fillStyle = 'rgba(70,180,232,.75)'; g.fillRect(-60, wy + bob, 120, 60); g.restore(); }
+        wall(); ink(g, null, 6); for (const d of [-1, 1]) box(g, d * 58 - 11, -5, 22, 11, 5, C.metal, 4);
+        if (done) for (let i = 0; i < 4; i++) circle(g, -42 + i * 9, wy - 3 - (i % 2) * 6, 5 + (i % 3), 'rgba(255,255,255,.9)', 2.5);
         break;
       }
       case 'fountain': {

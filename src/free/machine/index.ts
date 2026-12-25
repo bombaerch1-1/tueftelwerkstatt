@@ -29,7 +29,7 @@ class Workshop implements Scene {
   private t = 0; private fx = new Fx(); private parts: Tok[] = []; private sim: Sim | null = null; private live: Inst[] = []; private cat = 0; private page = 0; private save: Save; private gallery = false; private cheer = new Set<Inst>(); private extra = 0;
   private back: Btn; private play: Btn; private prev: Btn; private next: Btn; private album: Btn; private trash: Btn; private hold = -1; private hot: Btn | null = null; private drag: Drag<Tok>; private tray: Tok[] = [];
   constructor(private exit_: () => void) {
-    const s = store.getSave<Save>('machine'); this.save = s && Array.isArray(s.b) ? s : { cur: 4, b: [...EXAMPLES, [], [], [], []] }; this.load(this.save.cur);
+    const s = store.getSave<Save>('machine'); this.save = s && Array.isArray(s.b) ? s : { cur: EXAMPLES.length, b: [...EXAMPLES, [], [], []] }; this.load(this.save.cur);
     this.back = new Btn(60, 60, 44, 'back', C.red, () => (this.gallery ? (this.gallery = false) : this.exit_()));
     this.play = new Btn(1100, 728, 54, 'play', C.green, () => (this.sim ? this.stop() : this.start()));
     this.prev = new Btn(76, 728, 40, 'prev', C.yellow, () => { this.page--; this.fill(); }); this.next = new Btn(974, 728, 40, 'next', C.yellow, () => { this.page++; this.fill(); });
