@@ -12,13 +12,15 @@ export type D = (g: G, t: number) => void;
 export type Mv = (t: number) => number[];
 export interface Part { n: string; d: D; k?: string; mv?: Mv; pv?: [number, number]; on?: number; after?: number[]; b?: Box }
 export interface Box { x: number; y: number; w: number; h: number }
-export type SceneKind = 'road' | 'grass' | 'water' | 'under' | 'sky' | 'space' | 'moon' | 'table' | 'night' | 'rail';
+export type SceneKind = 'road' | 'grass' | 'water' | 'under' | 'sky' | 'space' | 'moon' | 'table' | 'night' | 'rail' | 'wall';
 export type Sound = { [K in keyof Sfx]: Sfx[K] extends () => void ? K : never }[keyof Sfx];
 export interface Model {
   /** Mit Artikel im Akkusativ: "den Bagger" */
   name: string; sc: SceneKind; parts: Part[];
-  go?: [number, number]; mv?: Mv; back?: D; front?: D; snd?: Sound; decoys?: D[];
+  go?: [number, number]; mv?: Mv; /** Feste Kulisse, immer sichtbar. */ bg?: (g: G) => void; back?: D; front?: D; snd?: Sound; decoys?: D[];
 }
+/** Verschiebt fertige Teile gemeinsam. */
+export const shift = (ps: Part[], dx: number, dy: number): Part[] => ps.map((p) => ({ ...p, d: (g, t) => { g.save(); g.translate(dx, dy); p.d(g, t); g.restore(); }, pv: p.pv && [p.pv[0] + dx, p.pv[1] + dy] }));
 export const P = (n: string, d: D, o: Partial<Part> = {}): Part => ({ n, d, ...o });
 
 /** Glas: durchsichtig, zählt aber (anders als andere rgba-Farben) zum Schattenriss. */
@@ -28,7 +30,7 @@ const soft = (v: unknown) => typeof v !== 'string' || (v.startsWith('rgba') && v
 
 /** Leinwand-Hülle, die alles in einer Farbe malt (Glanzlichter fallen weg). */
 class Sil {
-  g!: G; c = ''; grow = 0; private fs = false; private ss = false; private lw = 1; globalAlpha = 1; font = ''; textAlign = ''; textBaseline = '';
+  g!: G; c = ''; grow = 0; min = 0; private fs = false; private ss = false; private lw = 1; globalAlpha = 1; font = ''; textAlign = ''; textBaseline = '';
   set fillStyle(v: unknown) { this.fs = soft(v); } set strokeStyle(v: unknown) { this.ss = soft(v); }
   set lineWidth(v: number) { this.lw = v; } set lineJoin(v: CanvasLineJoin) { this.g.lineJoin = v; } set lineCap(v: CanvasLineCap) { this.g.lineCap = v; }
   save() { this.g.save(); } restore() { this.g.restore(); } translate(x: number, y: number) { this.g.translate(x, y); } rotate(a: number) { this.g.rotate(a); } scale(x: number, y: number) { this.g.scale(x, y); }
@@ -36,15 +38,16 @@ class Sil {
   arc(x: number, y: number, r: number, a: number, b: number, c?: boolean) { this.g.arc(x, y, r, a, b, c); } arcTo(a: number, b: number, c: number, d: number, r: number) { this.g.arcTo(a, b, c, d, r); }
   ellipse(x: number, y: number, a: number, b: number, r: number, s: number, e: number, c?: boolean) { this.g.ellipse(x, y, a, b, r, s, e, c); }
   quadraticCurveTo(a: number, b: number, c: number, d: number) { this.g.quadraticCurveTo(a, b, c, d); } bezierCurveTo(a: number, b: number, c: number, d: number, e: number, f: number) { this.g.bezierCurveTo(a, b, c, d, e, f); }
-  fill() { if (this.fs) return; this.g.fillStyle = this.c; this.g.fill(); if (this.grow) { this.g.strokeStyle = this.c; this.g.lineWidth = this.grow; this.g.stroke(); } }
-  stroke() { if (this.ss) return; this.g.strokeStyle = this.c; this.g.lineWidth = this.lw + this.grow; this.g.stroke(); }
+  /** Im Rand-Durchgang (grow) genügen die Umrisse. In winzigen Vorschaubildern (min) fallen Kleinteile weg. */
+  fill() { if (this.fs || this.grow) return; this.g.fillStyle = this.c; this.g.fill(); }
+  stroke() { if (this.ss || this.lw < this.min) return; this.g.strokeStyle = this.c; this.g.lineWidth = this.lw + this.grow; this.g.stroke(); }
   fillRect(x: number, y: number, w: number, h: number) { if (this.fs) return; this.g.fillStyle = this.c; this.g.fillRect(x, y, w, h); }
   fillText() {} createRadialGradient() { return { addColorStop() {} }; }
 }
 const S = new Sil();
 /** Teil als einfarbigen Schattenriss zeichnen; mit `edge` bekommt es einen hellen Rand. */
-export function sil(g: G, d: D, color: string, edge?: string) {
-  S.g = g; g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+export function sil(g: G, d: D, color: string, edge?: string, min = 0) {
+  S.g = g; S.min = min; g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
   if (edge) { S.c = edge; S.grow = 7; d(S as unknown as G, 0); }
   S.c = color; S.grow = 0; d(S as unknown as G, 0); g.restore();
 }
@@ -139,7 +142,7 @@ export function steam(g: G, x: number, y: number, t: number, dx = -60, up = 130,
 export function flame(g: G, x: number, y: number, w: number, h: number, t: number) { for (const [k, c] of [[1, C.red], [0.72, C.orange], [0.42, C.glow]] as const) { const q = h * k * (0.9 + 0.13 * Math.sin(t * 31 + k * 9)), a = (w * k) / 2; g.beginPath(); g.moveTo(x - a, y); g.quadraticCurveTo(x - a * 1.3, y + q * 0.45, x + Math.sin(t * 23) * 6, y + q); g.quadraticCurveTo(x + a * 1.3, y + q * 0.45, x + a, y); g.closePath(); ink(g, c, k === 1 ? 4 : 0); } }
 export function bubbles(g: G, x: number, y: number, t: number, n = 7, up = 240, w = 40, c = 'rgba(255,255,255,.55)') { for (let i = 0; i < n; i++) { const a = V(t * 0.6 + i / n + i * 0.37); circle(g, x + Math.sin(i * 4 + t * 3) * w * (0.4 + a), y - up * a, 5 + (i % 3) * 5, c, 3, 'rgba(255,255,255,.9)'); } }
 /** Wasserstrahl / Schüttgut: Tropfen auf einer Wurfbahn. */
-export function jet(g: G, x: number, y: number, vx: number, vy: number, t: number, c: string = C.water, r = 9, life = 0.9, n = 16) { for (let i = 0; i < n; i++) { const a = V(t / life + i / n) * life; if (a > t) continue; circle(g, x + vx * a, y + vy * a + 420 * a * a, r * (0.7 + a * 0.7), c, 0); circle(g, x + vx * a - r * 0.3, y + vy * a + 420 * a * a - r * 0.3, r * 0.3, 'rgba(255,255,255,.7)', 0); } }
+export function jet(g: G, x: number, y: number, vx: number, vy: number, t: number, c: string = C.water, r = 9, life = 0.9, n = 16) { for (let i = 0; i < n; i++) { const a = V(t / life + i / n) * life; if (a > t) continue; const q = c === C.water ? 1 : 0.65 + V(i * 0.618) * 0.7, u = c === C.water ? 1 : 0.7 + V(i * 0.37) * 0.6, X = x + vx * a * q, Y = y + vy * a * u + 420 * a * a, k = r * (0.7 + a * 0.7) * u; circle(g, X, Y, k, c, c === C.water ? 0 : 3); circle(g, X - k * 0.3, Y - k * 0.3, r * 0.3, 'rgba(255,255,255,.7)', 0); } }
 export function beam(g: G, p: number[], a = 0.55) { poly(g, p, `rgba(255,236,130,${a})`, 0); }
 export function wave(g: G, x: number, y: number, t: number, dir = 1, n = 3, c: string = C.cream) { for (let i = 0; i < n; i++) { const a = V(t * 1.4 + i / n); g.beginPath(); g.arc(x, y, 30 + a * 90, dir > 0 ? -0.7 : Math.PI - 0.7, dir > 0 ? 0.7 : Math.PI + 0.7); g.globalAlpha = 1 - a; ink(g, null, 8, c); g.globalAlpha = 1; } }
 export function note(g: G, x: number, y: number, s: number, c: string) { line(g, [x + s * 0.32, y, x + s * 0.32, y - s * 1.3], C.ink, s * 0.18); poly(g, [x + s * 0.32, y - s * 1.3, x + s, y - s * 0.95, x + s, y - s * 0.6, x + s * 0.32, y - s * 0.95], C.ink, 2); el(g, x, y, s * 0.42, s * 0.32, c, 4, -0.3); }

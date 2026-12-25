@@ -20,8 +20,8 @@ export function scenery(g: G, m: Model, t: number) {
   } else if (k === 'under') {
     fill(C.blueD); fill('rgba(70,180,232,.45)', y, 210); for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(150 + i * 220, y); g.lineTo(230 + i * 220, y); g.lineTo(150 + i * 190, 620); g.lineTo(20 + i * 190, 620); g.fill(); }
     fill(C.yellowD, 575, 60); for (let i = 0; i < 9; i++) { const q = x + mod(i * 143 - ox, w + 120) - 60; g.beginPath(); g.moveTo(q, 590); for (let j = 1; j < 6; j++) g.lineTo(q + Math.sin(j * 1.5 + t * 2 + i) * 9, 590 - j * (13 + (i % 3) * 7)); ink(g, null, 11, C.greenD); }
-  } else if (k === 'table') {
-    fill(C.paper); g.fillStyle = 'rgba(245,184,46,.13)'; for (let i = 0; i < 14; i++) g.fillRect(x + i * 90, y, 45, h); fill(C.wood, 548, 80); fill(C.woodD, 548, 8); for (let i = 0; i < 4; i++) line(g, [x + 60 + i * 290, 582, x + 210 + i * 290, 582], 'rgba(168,113,61,.6)', 4);
+  } else if (k === 'table' || k === 'wall') {
+    fill(C.paper); g.fillStyle = 'rgba(245,184,46,.13)'; for (let i = 0; i < 14; i++) g.fillRect(x + i * 90, y, 45, h); if (k === 'table') { fill(C.wood, 548, 80); fill(C.woodD, 548, 8); for (let i = 0; i < 4; i++) line(g, [x + 60 + i * 290, 582, x + 210 + i * 290, 582], 'rgba(168,113,61,.6)', 4); }
   } else {
     fill(C.sky); if (!oy || oy < 300) circle(g, 1050, 200 + oy * 0.3, 44, C.yellow, 5);
     for (let i = 0; i < 5; i++) cloud(g, x - 120 + mod(i * 290 + 90 - ox * 0.18, w + 200), oy ? y - 60 + mod(60 + ((i * 97) % 220) + oy, h + 120) : y + 60 + ((i * 97) % 190), 0.7 + (i % 3) * 0.25);
@@ -34,6 +34,6 @@ export function scenery(g: G, m: Model, t: number) {
     }
     if (k === 'water') { fill(C.water, 500, 120); waves(g, 500, t, C.waterL, ox); }
   }
-  g.restore(); rr(g, x, y, w, h, 36); ink(g, null, 6);
+  m.bg?.(g); g.restore(); rr(g, x, y, w, h, 36); ink(g, null, 6);
 }
 export function waves(g: G, y: number, t: number, c: string, ox = 0) { g.beginPath(); for (let i = 0; i <= 56; i++) g.lineTo(40 + i * 20, y + Math.sin((i * 20 + ox) * 0.045 + t * 2) * 7); ink(g, null, 9, c); }

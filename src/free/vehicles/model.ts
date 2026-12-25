@@ -145,4 +145,7 @@ export function load(): Save {
 }
 export function persist(s: Save) { if (s.sel >= 0) s.slots[s.sel] = s.cur.length ? copy(s.cur) : null; store.setSave('vehicles', JSON.parse(JSON.stringify(s))); }
 /** Neues Fahrzeug auf die Werkbank: belegt den nächsten freien Platz, überschreibt nie ein eigenes. */
-export function openCopy(s: Save, v: Vehicle) { persist(s); s.cur = copy(v); s.sel = s.slots.findIndex((x) => !x); persist(s); }
+export function openCopy(s: Save, v: Vehicle) {
+  persist(s); const same = JSON.stringify(s.cur), plain = s.sel >= 0 && EXAMPLES.some((e) => JSON.stringify(e.v) === same); // unveränderte Idee: Platz weiterverwenden
+  s.cur = copy(v); if (!plain) s.sel = s.slots.findIndex((x) => !x); persist(s);
+}

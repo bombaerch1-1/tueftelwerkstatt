@@ -41,7 +41,7 @@ export class PlayScene implements Scene {
   update(dt: number) {
     this.t += dt; this.pz.update(dt); this.fx.update(dt); this.idle += dt;
     for (const b of this.btns) b.update(dt); this.nextB.update(dt);
-    if (this.won) { this.won += dt; if (this.won > 1.1) this.nextB.visible = true; }
+    if (this.won) { this.won += dt; if (this.won > 1.9) this.nextB.visible = true; }
     if (this.ghost) { this.ghost.t += dt; if (this.ghost.t > 4.4) this.ghost = null; }
     this.bulbB.pulse = this.idle > 14 && !this.won;
     // In den allerersten Leveln zeigt die Hand von selbst, was zu tun ist.
@@ -51,9 +51,9 @@ export class PlayScene implements Scene {
     g.save(); this.pz.draw(g, v); g.restore();
     for (const b of this.btns) b.draw(g);
     if (this.ghost) this.drawGhost(g, this.ghost.g, this.ghost.t);
-    if (this.won > 0.7) {
-      const k = pop((this.won - 0.7) / 0.5);
-      g.fillStyle = `rgba(255,244,220,${Math.min(0.72, (this.won - 0.7) * 2)})`; g.fillRect(v.x, v.y, v.w, v.h);
+    if (this.won > 1.5) {
+      const k = pop((this.won - 1.5) / 0.5);
+      g.fillStyle = `rgba(255,244,220,${Math.min(0.72, (this.won - 1.5) * 2)})`; g.fillRect(v.x, v.y, v.w, v.h);
       glow(g, 600, 430, 420, '255,226,120', 0.7); at(g, 460, 580, () => robot(g, 0, 0, 330, this.t, 1), 0, k); this.nextB.draw(g);
     }
     this.fx.draw(g);

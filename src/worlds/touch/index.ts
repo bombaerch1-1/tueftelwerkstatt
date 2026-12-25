@@ -22,11 +22,11 @@ const INTRO: Record<Kind, string> = {
   lever: 'Schieb die Hebel bis zum gelben Strich!',
   trace: 'Fahr mit dem Finger den Weg entlang!',
   crank: 'Dreh im Kreis!',
-  cables: 'Steck jeden Stecker in die passende Dose!',
+  cables: 'Steck jeden Stecker in die passende Buchse!',
   paint: 'Mal den Roboter an!',
   saw: 'Säge hin und her!',
   screws: 'Dreh die Schrauben im Kreis fest!',
-  sort: 'Sortiere die Schrauben in die Kisten!',
+  sort: 'Leg die Schrauben in die passenden Kisten!',
 };
 const PLAN: [Kind[], Kind[], Kind[]] = [
   ['button', 'nuts', 'lamps', 'pump', 'bolts', 'wipe', 'hammer', 'lever', 'trace', 'crank', 'cables', 'paint', 'saw', 'screws', 'sort', 'tank'],

@@ -82,7 +82,7 @@ export class Sim {
     const r = rng(`${this.seed}-${this.theme}-${i}`), n = CYCLE.length, f: Feature = i === 0 ? 'start' : CYCLE[(((i - 1 + (i < 0 ? 1 : 0) + this.theme * 5) % n) + n) % n];
     c = { i, f, items: [], seed: r.next(), props: [], ground: null, pad: f === 'bounce' ? 11 : -1, live: false }; this.chunks.set(i, c);
     const row = (x0: number, n2: number, dx: number, y: (k: number) => number) => { for (let k = 0; k < n2; k++) { const x = i * LEN + x0 + k * dx; c!.items.push({ x, y: this.ground(x) - y(k), k: (k + i) % 4 === 3 ? 'gear' : 'star', got: 0 }); } };
-    if (f === 'bounce') row(9, 5, 1.1, (k) => 3.6 + Math.sin((k / 4) * Math.PI) * 1.1); else if (f === 'ramp') row(12, 5, 1.5, (k) => 1.9 + Math.sin((k / 4) * Math.PI) * 0.7); else if (f === 'start') row(5, 4, 2, () => 1.3); else row(6 + r.next() * 3, 5, 2.4, (k) => 1.2 + (k % 2) * 0.35);
+    if (f === 'bounce') row(9, 5, 1.1, (k) => 3.6 + Math.sin((k / 4) * Math.PI) * 1.1); else if (f === 'ramp') row(12, 5, 1.5, (k) => 1.9 + Math.sin((k / 4) * Math.PI) * 0.7); else if (f === 'bridge') { row(7, 5, 2.8, (k) => 1.2 + (k % 2) * 0.35); for (const q of c.items) q.y = -1.2 - (q.y > 0 ? 0 : 0.2); } else if (f === 'start') row(5, 4, 2, () => 1.3); else row(6 + r.next() * 3, 5, 2.4, (k) => 1.2 + (k % 2) * 0.35);
     return c;
   }
   /** Höhe des Bodens bei x (y nach unten) */

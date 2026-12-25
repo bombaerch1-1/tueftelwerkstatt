@@ -50,7 +50,7 @@ class Workshop implements Scene {
   private load(i: number) { this.save.cur = i; this.parts = (this.save.b[i] ?? []).filter((q) => PARTS[q[0]]).map((q) => ({ it: inst(q), tray: false })); }
   private store() { this.save.b[this.save.cur] = this.parts.map((k) => [k.it.def.id, k.it.x, k.it.y]); store.setSave('machine', this.save); }
   private fill() { const l = listOf(CATS[this.cat].c), m = Math.ceil(l.length / PER); this.page = Math.max(0, Math.min(m - 1, this.page)); this.prev.visible = this.page > 0; this.next.visible = this.page < m - 1; const s = l.slice(this.page * PER, this.page * PER + PER); this.tray = s.map((id, i) => ({ it: new Inst(PARTS[id], 525 + (i - (s.length - 1) / 2) * 134, 728), tray: true })); }
-  private k(i: Inst) { return Math.min(1, 108 / i.def.w, 86 / i.def.h); }
+  private k(i: Inst) { return i.def.tray ?? Math.min(1, 108 / i.def.w, 86 / i.def.h); }
   private pick(p: Pt): Tok | null {
     if (p.y > FLOOR + 8) return this.tray.find((k) => Math.abs(p.x - k.it.x) < 66 && Math.abs(p.y - k.it.y) < 62) ?? null;
     let b: Tok | null = null, bd = 1e9; for (const k of this.parts) { const d = k.it.def, e = Math.hypot(p.x - k.it.x, p.y - k.it.y); if (Math.abs(p.x - k.it.x) < Math.max(50, d.w / 2 + 8) && Math.abs(p.y - k.it.y) < Math.max(48, d.h / 2 + 8) && e < bd) { b = k; bd = e; } } return b;
@@ -89,7 +89,7 @@ class Workshop implements Scene {
   down(p: Pt) {
     if (this.back.down(p)) { this.hot = this.back; return true; }
     if (this.gallery) { for (let i = 0; i < BENCHES; i++) { const c = this.card(i); if (Math.abs(p.x - c.x) < 136 && Math.abs(p.y - c.y) < 130) { this.load(i); this.store(); this.gallery = false; sfx.good(); return true; } } return true; }
-    for (const b of [this.album, this.trash, this.play, this.prev, this.next]) if (b.down(p)) { this.hot = b; if (b === this.trash) { this.hold = 0; say('Halten zum Aufräumen'); } return true; }
+    for (const b of [this.album, this.trash, this.play, this.prev, this.next]) if (b.down(p)) { this.hot = b; if (b === this.trash) { this.hold = 0; say('Halte gedrückt, dann wird aufgeräumt.'); } return true; }
     if (p.y < 118) { const i = CATS.findIndex((_, j) => Math.abs(p.x - (178 + j * 134)) < 67); if (i >= 0) { this.stop(); this.cat = i; this.page = 0; this.fill(); this.drag.selected = null; sfx.tap(); say(CATS[i].say); return true; } }
     if (this.sim) {
       // Während die Maschine läuft: jeder Tipp lässt einen Ball fallen

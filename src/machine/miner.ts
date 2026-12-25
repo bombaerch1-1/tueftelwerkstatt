@@ -18,8 +18,8 @@ function trace(p: Placed[], mover: number): TP[] {
 export function attempt(seed: string, tier: 1 | 2 | 3, use: Record<string, number>): MachineLevel | null {
   const r = rng(seed), P: Placed[] = [], chain: number[] = [];
   const pick = (ids: string[]) => { const w = ids.map((i) => 1 / (1 + (use[i] ?? 0))); let q = r.next() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < ids.length; i++) { q -= w[i]; if (q <= 0) return ids[i]; } return ids[0]; };
-  const put = (id: string, x: number, y: number, pad = 8) => { x = snap(x); y = snap(y); if (!inside(id, x, y) || clash(id, x, y, P, pad)) return false; P.push([id, x, y]); return true; };
-  const mode = r.next(), water = mode < 0.24, air = mode >= 0.24 && mode < 0.31; let mover = 0;
+  const put = (id: string, x: number, y: number, pad = 8) => { x = snap(x); y = Math.min(snap(y), FLOOR - boxOf(id).h / 2); if (!inside(id, x, y) || clash(id, x, y, P, pad)) return false; P.push([id, x, y]); return true; };
+  const mode = r.next() * (seed[0] === 'W' ? 0.24 : 1), water = mode < 0.24, air = mode >= 0.24 && mode < 0.31; let mover = 0;
   if (water) { if (!put('tap', r.int(140, 1060), r.int(170, 260))) return null; }
   else if (air) { if (!put('balloon', r.int(120, 1080), r.int(480, 600))) return null; }
   else {
@@ -63,7 +63,7 @@ export function attempt(seed: string, tier: 1 | 2 | 3, use: Record<string, numbe
       else if (c === '+lift') S = [['lift', x, 610], ['rubber', x - 20, 585], ['long', x + 230, 440], ['basket', x + r.int(420, 480), 610]];
       else if (c === '+wind') S = [['efanR', x, y], ['windwheel', x + r.int(150, 260), y], ['robo', x + r.int(230, 330), fl('robo')]];
       else { const g = c.slice(1); S = [['etap', x, y], [g, x + r.int(-10, 25), fl(g)]]; }
-      const q0 = P.length; let ok = true; for (const s of S) { const near = c === '+ping' || c === '+lift'; const sn: Placed = [s[0], snap(s[1]), snap(s[2])]; if (!inside(...sn) || clash(...sn, near ? P.slice(0, q0) : P, 6)) { ok = false; break; } P.push(sn); }
+      const q0 = P.length; let ok = true; for (const s of S) { const near = c === '+ping' || c === '+lift'; const sn: Placed = [s[0], snap(s[1]), Math.min(snap(s[2]), FLOOR - boxOf(s[0]).h / 2)]; if (!inside(...sn) || clash(...sn, near ? P.slice(0, q0) : P, 6)) { ok = false; break; } P.push(sn); }
       if (ok && run(P) !== null) return true; P.length = q0;
     } return false;
   };

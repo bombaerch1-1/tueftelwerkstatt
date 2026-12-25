@@ -201,7 +201,7 @@ const INTRO: Record<Feature, string> = {
   gate: 'Fahr auf den Schalter, dann geht das Tor auf!',
   crate: 'Schieb die Kiste aus dem Weg!',
   belt: 'Das Förderband fährt dich ein Stück mit!',
-  loop: 'Wenig Platz! Nimm die Wiederholen-Karte.',
+  loop: 'Wenig Platz! Nimm die Karte mit dem Kreispfeil.',
   jump: 'Spring über das Loch! Erst den Sprung, dann den Pfeil.',
   grab: 'Heb das Paket mit dem Greifer auf und bring es zum Stern!',
 };

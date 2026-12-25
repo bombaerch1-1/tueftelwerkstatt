@@ -29,8 +29,8 @@ class Build implements Puzzle {
   private pcs: Piece[]; private drag: Drag<Piece>; private live = 0; private won = false; private count = 0; private t = 0; private flash: number[] = []; private flashT = 0; private R: number; private sndT = 0;
   constructor(private m: Model, private l: LevelInfo, private ctx: PuzzleCtx) {
     const ds: { i: number; d: D; b: Box }[] = m.parts.map((p, i) => ({ i, d: p.d, b: bounds(p) })); (m.decoys ?? []).forEach((d, k) => ds.push({ i: m.parts.length + k, d, b: measure(d) }));
-    const order = rng(l.id).shuffle(ds), n = order.length, st = Math.min(230, 1110 / n), M = Math.max(...ds.map((o) => Math.max(o.b.w, o.b.h)));
-    this.pcs = order.map((o, k) => { const x = 600 + (k - (n - 1) / 2) * st, y = 706, q = clamp((Math.max(o.b.w, o.b.h) / M) ** 0.22, 0.72, 1), ts = Math.min(1, ((st - 14) / o.b.w) * q, (124 / o.b.h) * q); return { ...o, home: { x, y }, x, y, s: ts, ts, placed: false, pop: 0, wob: 0 }; });
+    const order = rng(l.id).shuffle(ds), n = order.length, st = Math.min(230, 1090 / n), M = Math.max(...ds.map((o) => Math.max(o.b.w, o.b.h)));
+    this.pcs = order.map((o, k) => { const x = 600 + (k - (n - 1) / 2) * st, y = 706, q = clamp((Math.max(o.b.w, o.b.h) / M) ** 0.22, 0.72, 1), ts = Math.min(1, ((st - 22) / o.b.w) * q, (124 / o.b.h) * q); return { ...o, home: { x, y }, x, y, s: ts, ts, placed: false, pop: 0, wob: 0 }; });
     this.R = l.tier === 1 ? 130 : l.tier === 2 ? 105 : 95;
     const half = Math.max(50, st / 2);
     this.drag = new Drag<Piece>({
@@ -86,7 +86,7 @@ class Build implements Puzzle {
       const ghost = (i: number, lock: boolean) => {
         const p = m.parts[i], fit = act && act.i < m.parts.length && (act.i === i || (m.parts[act.i].k && m.parts[act.i].k === p.k)), fl = this.flashT > 0 && this.flash.includes(i);
         const hot = fl ? Math.sin(this.t * 12) > 0 : near === i || (fit && this.l.tier === 1 && Math.sin(this.t * 7) > 0);
-        sil(g, p.d, hot ? C.yellow : lock ? (dark ? '#56707b' : '#93aeb6') : dark ? '#8aa6b1' : i % 2 ? DARK : DARK2, dark ? C.ink : EDGE);
+        sil(g, p.d, hot ? C.yellow : lock ? (dark ? '#56707b' : '#93aeb6') : dark ? (i % 2 ? '#93afba' : '#6f8d9a') : i % 2 ? DARK : DARK2, dark ? C.ink : EDGE);
       };
       const free = m.parts.map((_, i) => !this.isPlaced(i)), locked = m.parts.map((_, i) => free[i] && this.missing(i).length > 0);
       m.parts.forEach((_, i) => { if (locked[i]) ghost(i, true); });
@@ -141,7 +141,7 @@ const world: World & { thumb(g: G, l: LevelInfo, x: number, y: number, s: number
   create: (l, ctx) => new Build(modelOf(l), l, ctx),
   thumb(g, l, x, y, s, done) {
     const m = modelOf(l), f = frameOf(m), k = Math.min((s * 1.12) / f.w, s / f.h);
-    at(g, x, y, () => { g.translate(-f.x, -f.y); for (const p of m.parts) if (done) p.d(g, 0); else sil(g, p.d, '#7f9aa3'); }, 0, k);
+    at(g, x, y, () => { g.translate(-f.x, -f.y); for (const p of m.parts) if (done) p.d(g, 0); else sil(g, p.d, '#7f9aa3', EDGE, 4.6); }, 0, k);
   },
 };
 export default world;

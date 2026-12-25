@@ -269,9 +269,9 @@ const world: World = {
   levels: makeLevels('power', [18, 22, 20]),
   intro(l) {
     const b = build(l);
-    if (b.selPos) return 'Stell den Hebel so, dass das Ding mit dem Stern läuft und die Katze schlafen kann.';
+    if (b.selPos) return 'Stell den Hebel um! Die Katze soll weiterschlafen.';
     if (b.edges.some((e) => e.part?.goal === 'off')) return 'Mach die Sachen mit Stern an. Aber psst, die Katze will schlafen!';
-    if (b.tray.some((k) => INS.has(k))) return 'Was leitet Strom? Baue nur Sachen ein, die den Strom durchlassen.';
+    if (b.tray.some((k) => INS.has(k))) return 'Was lässt den Strom durch? Probier es aus!';
     if (l.id === 'power-1-1') return 'Schließ den Kreis, damit der Strom fließen kann. Zieh das Kabel in die Lücke.';
     if (b.tray.length === 0) return 'Tippe auf den Schalter, damit der Strom fließt.';
     return b.edges.some((e) => e.part?.kind === 'switch') ? 'Bau den Stromkreis fertig und drück den Schalter.' : 'Bau den Stromkreis fertig, dann geht es los.';

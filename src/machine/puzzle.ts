@@ -28,7 +28,7 @@ export class MachinePuzzle implements Puzzle {
     });
   }
   private hx(i: number) { const n = this.items.length, w = Math.min(150, 960 / n); return 525 + (i - (n - 1) / 2) * w; }
-  private k(q: Item) { const d = q.it.def; return Math.min(1, 118 / d.w, 88 / d.h); }
+  private k(q: Item) { const d = q.it.def; return d.tray ?? Math.min(1, 118 / d.w, 88 / d.h); }
   private pos(q: Item): Pt { return q.placed ? q : { x: this.hx(q.home), y: TY }; }
   private pick(p: Pt): Item | null {
     let best: Item | null = null, bd = 1e9;
@@ -45,9 +45,9 @@ export class MachinePuzzle implements Puzzle {
       q.spot = b; q.x = this.spots[b].x; q.y = this.spots[b].y;
     } else {
       const d = q.it.def; let x = Math.round(p.x / 20) * 20, y = Math.round(p.y / 20) * 20;
+      x = Math.max(40, Math.min(1160, x)); y = Math.max(130, Math.min(FLOOR - d.h / 2, y));
       // Unsichtbare Hilfe: in der Nähe der Musterlösung sanft hineinziehen
       for (const s of this.l.s) if (FAMILY(s[0]).includes(q.id) && Math.hypot(s[1] - p.x, s[2] - p.y) < 45) { x = s[1]; y = s[2]; }
-      x = Math.max(40, Math.min(1160, x)); y = Math.max(130, Math.min(FLOOR - d.h / 2, y));
       const near = this.l.s.some((s) => s[1] === x && s[2] === y);
       const hit = !near && [...this.fixed, ...this.items.filter((o) => o !== q && o.placed).map((o) => o.it)].some((o) => !(d.thin && o.def.thin) && Math.abs(o.x - x) < (o.def.w + d.w) * 0.36 && Math.abs(o.y - y) < (o.def.h + d.h) * 0.36);
       if (hit) { this.ctx.sfx.nope(); if (!q.placed) back(); return; }

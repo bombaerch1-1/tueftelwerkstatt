@@ -178,7 +178,7 @@ const world: World = {
   intro(l) {
     if (l.tier === 1) return 'Zieh das Zahnrad auf den Stift, damit sich alles dreht.';
     if (l.tier === 2) return 'Welches Zahnrad passt? Verbinde den Motor mit der Maschine.';
-    if ((l.n > 4 && l.n <= 8) || (l.n > 12 && (l.n % 2 === 0 || l.n > 16))) return 'Zwei Maschinen! Bring beide in Pfeilrichtung zum Drehen.';
+    if ((l.n > 4 && l.n <= 8) || (l.n > 12 && (l.n % 2 === 0 || l.n > 16))) return 'Zwei Maschinen! Dreh beide so, wie der Pfeil zeigt.';
     if (l.n > 8) return 'Der Riemen hilft. Dreh die Maschine in Pfeilrichtung.';
     return 'Die Maschine soll sich so drehen, wie der Pfeil zeigt.';
   },

@@ -89,7 +89,7 @@ export function robot(g: G, x: number, y: number, s: number, t = 0, mood = 0, co
     g.translate(0, -hop);
     for (const d of [-1, 1]) { box(g, d * 24 - 9, -34, 18, 26, 5, C.metal); box(g, d * 26 - 19, -16, 38, 16, 8, C.dark); }
     for (const d of [-1, 1]) {
-      const a = mood === 1 ? -2.5 + Math.sin(t * 14 + d) * 0.25 : mood === 2 && d > 0 ? -2.2 : 0.35 + Math.sin(t * 2) * 0.06;
+      const a = mood === 1 ? 2.4 + Math.sin(t * 14 + d) * 0.25 : mood === 2 && d > 0 ? 2.3 : 0.35 + Math.sin(t * 2) * 0.06;
       at(g, d * 42, -84, () => { line(g, [0, 0, 0, 34], C.ink, 17); line(g, [0, 0, 0, 34], C.metal, 8); circle(g, 0, 42, 13, color); }, -d * a);
     }
     box(g, -42, -100, 84, 70, 18, color);

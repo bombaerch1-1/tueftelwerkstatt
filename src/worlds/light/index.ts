@@ -157,7 +157,7 @@ const INTRO = (l: LevelInfo) => {
   if (has('filter')) return 'Das bunte Glas färbt dein Licht. Bring die richtige Farbe ans Ziel.';
   if (has('splitter')) return 'Der halbe Spiegel teilt das Licht. Bring beide Ziele zum Leuchten.';
   if (L.tray && has('gem')) return 'Setz die Spiegel ein und sammle alle Sterne mit dem Licht.';
-  if (L.tray) return 'Zieh den Spiegel auf den leeren Platz und lenk das Licht zum Ziel.';
+  if (L.tray) return 'Zieh den Spiegel auf den leeren Platz. Lenk das Licht zum Ziel.';
   if (has('gem')) return 'Sammle die Sterne ein und lass das Ziel leuchten.';
   return l.n === 1 ? 'Tipp auf den Spiegel, damit das Licht sein Ziel findet.' : 'Dreh die Spiegel, damit das Licht ankommt.';
 };
