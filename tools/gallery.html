@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Modell-Galerie</title><body style="margin:0;background:#fff"><canvas id="c"></canvas>
+<script type="module">
+// Alle Baumodelle als Übersicht: links fertig, rechts in Einzelteilen. ?t=1&a=0&n=6
+import { T1 } from '/src/worlds/build/tier1.ts'; import { T2 } from '/src/worlds/build/tier2.ts'; import { T3 } from '/src/worlds/build/tier3.ts'; import { bounds } from '/src/worlds/build/kit.ts';
+const q = new URLSearchParams(location.search), a = +(q.get('a') ?? 0), n = +(q.get('n') ?? 6), ms = [T1, T2, T3][+(q.get('t') ?? 1) - 1].slice(a, a + n), c = document.getElementById('c'), RW = 330, CW = 480;
+c.width = CW * 3; c.height = Math.ceil(n / 3) * 420; const g = c.getContext('2d'); g.fillStyle = '#f7e6c1'; g.fillRect(0, 0, c.width, c.height);
+ms.forEach((m, i) => { const X = (i % 3) * CW, Y = Math.floor(i / 3) * 420; g.save(); g.translate(X, Y); g.scale(0.4, 0.4); g.translate(0, -90); m.bg?.(g); for (const p of m.parts) p.d(g, 0); g.restore();
+  g.fillStyle = '#000'; g.font = '15px sans-serif'; g.fillText(`${a + i + 1} ${m.name} (${m.parts.length})`, X + 10, Y + 18);
+  const w = Math.min(118, 470 / Math.ceil(m.parts.length / 2)); m.parts.forEach((p, k) => { const b = bounds(p), s = Math.min(0.5, (w - 8) / b.w, 88 / b.h), h = Math.ceil(m.parts.length / 2); g.save(); g.translate(X + 5 + w * (k % h) + w / 2, Y + 265 + Math.floor(k / h) * 98); g.scale(s, s); g.translate(-b.x, -b.y); p.d(g, 0); g.restore(); }); });
+document.title = 'fertig';
+</script>

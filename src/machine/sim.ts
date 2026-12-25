@@ -83,7 +83,7 @@ export class Sim {
   }
   kill(b: Body) { const i = this.dyn.findIndex((d) => d.b === b); if (i < 0) return; this.dyn[i].u.dead = true; this.dyn.splice(i, 1); this.world.destroyBody(b); }
   /** Volles Gefäß: was oben hineinläuft, läuft abwechselnd links und rechts über den Rand. */
-  spill(it: Inst, x: number, hw: number, y: number) { const d = ++it.dx % 2 ? -1 : 1; this.fluid.add(x + d * (hw + 10), y, d * 0.7, 0.3); }
+  spill(it: Inst, x: number, hw: number, y: number) { const d = ++it.dx % 2 ? -1 : 1; /* rinnt außen am Rand hinunter; ist die Stelle besetzt, etwas tiefer ansetzen */ const X = x + d * (hw + 4); let Y = y + 4; for (let k = 0; k < 9 && this.fluid.p.some((q) => Math.abs(q.x - X) < 8 && Math.abs(q.y - Y) < 8); k++) Y += 8; this.fluid.add(X, Y, d * 0.35, 1.6); }
   finish(it: Inst) { if (!it.done) { it.done = true; it.t = 0; this.sfx?.good(); this.fx?.sparks(it.x, it.y, 14); } }
   /** Freie Sicht zwischen zwei Punkten? Feste Wände halten den Wind auf (die Teile a und b selbst zählen nicht). */
   clear(a: Inst, x: number, y: number, b?: Inst) {

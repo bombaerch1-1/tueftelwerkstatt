@@ -16,11 +16,11 @@ export class Drive {
   sim: Sim; private t = 0; private fx = new Fx(); private acc = 0; private cam = { x: 0, y: 0, z: Z }; private btns: Btn[]; private goB: Btn; private backB: Btn; private actB: Btn;
   private held: Btn | null = null; private acts: Cell[]; private emit = 0; private joy = 0; private driven = 0; private idle = 0; private shot: { x: number; y: number; k: string; c: string; t: number }[] = [];
   private view: View = { x: 0, y: 0, w: 1200, h: 800 }; private wipe = 0; private got = 0;
-  constructor(private v: Vehicle, theme: number, home: () => void, exit: () => void, private onTheme: (i: number) => void) {
+  constructor(private v: Vehicle, theme: number, home: () => void, readonly leave: () => void, private onTheme: (i: number) => void) {
     this.sim = new Sim(v, theme); this.snap(); this.acts = v.filter((c) => part(c.p).act);
     const none = () => {}; this.goB = new Btn(1078, 678, 84, 'next', C.green, none); this.backB = new Btn(122, 678, 84, 'prev', C.orange, none); this.goB.pulse = true;
     this.actB = new Btn(600, 700, 72, (g) => this.actIcon(g), C.yellow, none);
-    this.btns = [new Btn(60, 60, 44, 'back', C.red, exit), new Btn(176, 60, 46, (g) => wrench(g), C.blue, home)];
+    this.btns = [new Btn(176, 60, 46, (g) => wrench(g), C.blue, home)];
   }
   enter() { say('Drück auf den großen grünen Knopf!'); }
   private snap() { this.cam.x = this.sim.x + 2; this.cam.y = this.sim.y + this.sim.low - 1.6; this.cam.z = Z; }

@@ -6,14 +6,16 @@ import { FLOOR, S } from './units';
 
 /** Wasserteilchen. Ort in Pixeln, Geschwindigkeit in Pixeln pro Schritt (1/60 s). */
 export interface Drop { x: number; y: number; vx: number; vy: number; ox: number; oy: number; rho: number; age: number; dead: boolean; src?: Inst; q: number }
-/** Reichweite der Druckkräfte, Ruheabstand ≈ 14 px, Teilchenradius an Wänden */
-const H = 27, R = 6, G0 = (20 * S) / 3600, SUB = 2;
+/** Reichweite der Druckkräfte, Ruheabstand ≈ 9,5 px, Teilchenradius an Wänden */
+const H = 18.5, R = 4.2, G0 = (20 * S) / 3600, SUB = 2;
 /** Ruhedichte und Steifigkeiten (Doppeldichte-Verfahren nach Clavet u. a. 2005) */
-const RHO0 = 1.7, K = 0.32, KN = 0.75;
-/** Masse eines Teilchens in kg: Fläche 14×14 px bei Wasserdichte 1,2 */
-export const DROP_KG = (1.2 * 196) / S / S;
-export const MAX_DROPS = 420;
+const RHO0 = 1.7, K = 0.42, KN = 0.9, CELL = 40;
+/** Fläche eines Teilchens in px² und seine Masse in kg bei Wasserdichte 1,2 */
+export const DROP_A = 76;
+export const DROP_KG = (1.2 * DROP_A) / S / S;
+export const MAX_DROPS = 900;
 
+const BOX = new AABB(new Vec2(), new Vec2());
 type Shape = { c: true; x: number; y: number; r: number } | { c: false; open: boolean; v: number[]; n: number[] };
 const cache = new WeakMap<Fixture, Shape>();
 /** Umriss eines Körpers einmalig in Pixel umrechnen. */
@@ -24,8 +26,12 @@ function shape(f: Fixture): Shape {
   cache.set(f, s); return s;
 }
 
+/** Alles Feste, nach Kacheln sortiert, damit jedes Teilchen nur seine Nachbarschaft prüft. */
+interface Wall { b: Body; f: Fixture; s: Shape; x0: number; y0: number; x1: number; y1: number }
+const key = (x: number, y: number) => Math.floor(x / CELL) * 4096 + Math.floor(y / CELL);
+
 export class Fluid {
-  p: Drop[] = []; private grid = new Map<number, Drop[]>(); private box = new AABB(new Vec2(), new Vec2());
+  p: Drop[] = []; private still = new Map<number, Wall[]>(); private live = new Map<number, Wall[]>(); private bodies = -1; private I = new Int32Array(24000); private J = new Int32Array(24000); private Q = new Float32Array(24000); private n = 0; private ax = new Float32Array(MAX_DROPS); private ay = new Float32Array(MAX_DROPS); private rn = new Float32Array(MAX_DROPS);
   constructor(private sim: Sim) {}
   add(x: number, y: number, vx = 0, vy = 1.3, src?: Inst) {
     if (this.p.length >= MAX_DROPS) this.p.shift();
@@ -37,48 +43,61 @@ export class Fluid {
     if (n) this.p = this.p.filter((d) => !d.dead); return n;
   }
   step() {
-    if (!this.p.length) return; const dt = 1 / SUB;
+    if (!this.p.length) return; const dt = 1 / SUB; this.walls();
     for (let s = 0; s < SUB; s++) {
       for (const d of this.p) { d.vy += G0 * dt; const v = Math.hypot(d.vx, d.vy); if (v > 15) { d.vx *= 15 / v; d.vy *= 15 / v; } d.ox = d.x; d.oy = d.y; d.x += d.vx * dt; d.y += d.vy * dt; }
-      this.relax(dt);
+      this.pairs(); this.relax(dt);
       for (const d of this.p) this.collide(d, dt);
       for (const d of this.p) { d.vx = (d.x - d.ox) / dt; d.vy = (d.y - d.oy) / dt; }
       this.smooth();
     }
     // Dünner Film am Boden versickert, gestautes Wasser bleibt stehen
-    for (const d of this.p) { if (d.y > FLOOR - 16 && d.rho < 1.1) d.age += 1 / 60; else d.age = 0; if (d.age > 1.5 || d.x < 2 || d.x > this.sim.width - 2 || d.y > FLOOR + 40) d.dead = true; }
+    for (const d of this.p) { if (d.y > FLOOR - 12 && d.rho < 1.1) d.age += 1 / 60; else d.age = 0; if (d.age > 1.5 || d.x < 2 || d.x > this.sim.width - 2 || d.y > FLOOR + 40) d.dead = true; }
     this.p = this.p.filter((d) => !d.dead);
   }
   /** Wasserspiegel dicht neben einem Körper (Spalte links und rechts), null = dort steht kein Wasser. */
   level(cx: number, cy: number, hw: number, hh: number): number | null {
     const top = [1e9, 1e9], n = [0, 0];
-    for (const d of this.p) { const dx = Math.abs(d.x - cx); if (dx > hw + 34 || dx < hw - 4 || d.y < cy - hh - 90 || d.y > cy + hh + 30 || d.rho < 0.8 || Math.abs(d.vy) > 3) continue; const i = d.x < cx ? 0 : 1; n[i]++; if (d.y < top[i]) top[i] = d.y; }
-    const a = n[0] > 2, b = n[1] > 2; if (!a && !b) return null; return (a && b ? (top[0] + top[1]) / 2 : a ? top[0] : top[1]) - 6;
+    for (const d of this.p) { const dx = Math.abs(d.x - cx); if (dx > hw + 30 || dx < hw - 3 || d.y < cy - hh - 90 || d.y > cy + hh + 30 || d.rho < 0.35 || Math.abs(d.vy) > 3) continue; const i = d.x < cx ? 0 : 1; n[i]++; if (d.y < top[i]) top[i] = d.y; }
+    const a = n[0] > 2, b = n[1] > 2; if (!a && !b) return null; return (a && b ? (top[0] + top[1]) / 2 : a ? top[0] : top[1]) - 4;
   }
-  private near(d: Drop, fn: (e: Drop, dx: number, dy: number, r: number) => void) {
-    const cx = Math.floor(d.x / H), cy = Math.floor(d.y / H);
-    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) { const l = this.grid.get(i * 4096 + j); if (l) for (const e of l) if (e !== d) { const dx = e.x - d.x, dy = e.y - d.y, r2 = dx * dx + dy * dy; if (r2 < H * H) fn(e, dx, dy, Math.sqrt(r2)); } }
+  /** Alle Paare innerhalb der Reichweite, jedes nur einmal. */
+  private pairs() {
+    const p = this.p, grid = new Map<number, number[]>(); this.n = 0;
+    for (let i = 0; i < p.length; i++) { const k = Math.floor(p[i].x / H) * 4096 + Math.floor(p[i].y / H), l = grid.get(k); if (l) l.push(i); else grid.set(k, [i]); }
+    for (const [k, l] of grid) for (const o of [0, 1, 4095, 4096, 4097]) {
+      const m = o ? grid.get(k + o) : l; if (!m) continue;
+      for (let a = 0; a < l.length; a++) { const d = p[l[a]]; for (let b = o ? 0 : a + 1; b < m.length; b++) { const e = p[m[b]], dx = e.x - d.x, dy = e.y - d.y, r2 = dx * dx + dy * dy; if (r2 < H * H && this.n < 24000) { this.I[this.n] = l[a]; this.J[this.n] = m[b]; this.Q[this.n++] = 1 - Math.sqrt(r2) / H; } } }
+    }
   }
   private relax(dt: number) {
-    this.grid.clear(); for (const d of this.p) { const k = Math.floor(d.x / H) * 4096 + Math.floor(d.y / H), l = this.grid.get(k); if (l) l.push(d); else this.grid.set(k, [d]); }
-    for (const d of this.p) {
-      let rho = 0, rn = 0; const nb: { e: Drop; ux: number; uy: number; q: number }[] = [];
-      this.near(d, (e, dx, dy, r) => { const q = 1 - r / H; rho += q * q; rn += q * q * q; nb.push(r > 0.01 ? { e, ux: dx / r, uy: dy / r, q } : { e, ux: 0, uy: 1, q }); });
-      d.rho = rho; const P = Math.max(-0.12, K * (rho - RHO0)) * dt * dt * H * 0.5, Pn = KN * rn * dt * dt * H * 0.5; let mx = 0, my = 0;
-      for (const b of nb) { const m = Math.min(4, P * b.q + Pn * b.q * b.q) * 0.5; b.e.x += b.ux * m; b.e.y += b.uy * m; mx -= b.ux * m; my -= b.uy * m; }
-      d.x += mx; d.y += my;
+    const { p, I, J, Q, n, ax, ay, rn } = this; for (let i = 0; i < p.length; i++) { p[i].rho = 0; rn[i] = ax[i] = ay[i] = 0; }
+    for (let k = 0; k < n; k++) { const q = Q[k], a = q * q, b = a * q; p[I[k]].rho += a; p[J[k]].rho += a; rn[I[k]] += b; rn[J[k]] += b; }
+    const f = dt * dt * H * 0.25;
+    for (let k = 0; k < n; k++) {
+      const i = I[k], j = J[k], d = p[i], e = p[j], q = Q[k], r = (1 - q) * H; let ux = 0, uy = 1; if (r > 0.01) { ux = (e.x - d.x) / r; uy = (e.y - d.y) / r; }
+      const P = Math.max(-0.12, K * (d.rho - RHO0)) + Math.max(-0.12, K * (e.rho - RHO0)), m = Math.max(-1, Math.min(3, (P * q + KN * (rn[i] + rn[j]) * q * q) * f)); ax[i] -= ux * m; ay[i] -= uy * m; ax[j] += ux * m; ay[j] += uy * m;
     }
+    for (let i = 0; i < p.length; i++) { p[i].x += ax[i]; p[i].y += ay[i]; }
   }
   /** Zähigkeit: Nachbarn gleichen ihre Geschwindigkeit etwas an – das Wasser beruhigt sich. */
   private smooth() {
-    for (const d of this.p) { let ax = 0, ay = 0, w = 0; this.near(d, (e, _x, _y, r) => { const q = 1 - r / H; ax += (e.vx - d.vx) * q; ay += (e.vy - d.vy) * q; w += q; }); if (w) { d.vx += (ax / Math.max(1, w)) * 0.12; d.vy += (ay / Math.max(1, w)) * 0.12; } }
+    const { p, I, J, Q, n, ax, ay, rn } = this; for (let i = 0; i < p.length; i++) rn[i] = ax[i] = ay[i] = 0;
+    for (let k = 0; k < n; k++) { const i = I[k], j = J[k], q = Q[k], x = (p[j].vx - p[i].vx) * q, y = (p[j].vy - p[i].vy) * q; ax[i] += x; ay[i] += y; ax[j] -= x; ay[j] -= y; rn[i] += q; rn[j] += q; }
+    for (let i = 0; i < p.length; i++) { const w = 0.13 / Math.max(1, rn[i]); p[i].vx += ax[i] * w; p[i].vy += ay[i] * w; }
+  }
+  private walls() {
+    const w = this.sim.world, all = w.getBodyCount(); const put = (m: Map<number, Wall[]>, b: Body) => { for (let f = b.getFixtureList(); f; f = f.getNext()) { if (f.isSensor()) continue; const s = shape(f), kids = s.c || !s.open ? 1 : s.v.length / 2 - 1; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < kids; i++) { f.getShape().computeAABB(BOX, b.getTransform(), i); x0 = Math.min(x0, BOX.lowerBound.x); y0 = Math.min(y0, BOX.lowerBound.y); x1 = Math.max(x1, BOX.upperBound.x); y1 = Math.max(y1, BOX.upperBound.y); }
+      const q: Wall = { b, f, s, x0: x0 * S - 8, y0: y0 * S - 8, x1: x1 * S + 8, y1: y1 * S + 8 }; for (let X = Math.max(-2, Math.floor(q.x0 / CELL)); X <= Math.min(40, q.x1 / CELL); X++) for (let Y = Math.max(-6, Math.floor(q.y0 / CELL)); Y <= Math.min(18, q.y1 / CELL); Y++) { const k = X * 4096 + Y, l = m.get(k); if (l) l.push(q); else m.set(k, [q]); } } };
+    if (all !== this.bodies) { this.bodies = all; this.still.clear(); for (let b = w.getBodyList(); b; b = b.getNext()) if (b.isStatic() && b.isActive()) put(this.still, b); }
+    this.live.clear(); for (let b = w.getBodyList(); b; b = b.getNext()) if (!b.isStatic() && b.isActive()) put(this.live, b);
   }
   /** Aus festen und beweglichen Körpern herausschieben; bewegliche spüren die Gegenkraft (Strahldruck, Auftrieb). */
   private collide(d: Drop, dt: number) {
-    const b = this.box; b.lowerBound.set((Math.min(d.x, d.ox) - R) / S, (Math.min(d.y, d.oy) - R) / S); b.upperBound.set((Math.max(d.x, d.ox) + R) / S, (Math.max(d.y, d.oy) + R) / S);
-    this.sim.world.queryAABB(b, (f) => {
-      if (f.isSensor()) return true; const B = f.getBody(); if (!B.isActive()) return true;
-      const s = shape(f), xf = B.getTransform(), c = xf.q.c, n = xf.q.s, tx = xf.p.x * S, ty = xf.p.y * S;
+    const k = key(d.x, d.y); for (const L of [this.still.get(k), this.live.get(k)]) if (L) for (const w of L) if (d.x > w.x0 && d.x < w.x1 && d.y > w.y0 && d.y < w.y1) this.hit(d, dt, w.b, w.s);
+  }
+  private hit(d: Drop, dt: number, B: Body, s: Shape) {
+      const xf = B.getTransform(), c = xf.q.c, n = xf.q.s, tx = xf.p.x * S, ty = xf.p.y * S;
       const lx = c * (d.x - tx) + n * (d.y - ty), ly = -n * (d.x - tx) + c * (d.y - ty); let nx = 0, ny = 0, pen = 0;
       if (s.c) { const dx = lx - s.x, dy = ly - s.y, r = Math.hypot(dx, dy) || 0.01; pen = s.r + R - r; nx = dx / r; ny = dy / r; }
       else if (s.open) {
@@ -92,43 +111,46 @@ export class Fluid {
         }
       } else {
         let best = -1e9, k = 0; const N = s.v.length; for (let i = 0; i < N; i += 2) { const q = (lx - s.v[i]) * s.n[i] + (ly - s.v[i + 1]) * s.n[i + 1]; if (q > best) { best = q; k = i; } }
-        if (best >= R) return true;
+        if (best >= R) return;
+        /* war das Teilchen vorher vor einer anderen Fläche, wird es dorthin zurückgeschoben (dünne Wände halten dicht) */ const px = c * (d.ox - tx) + n * (d.oy - ty), py = -n * (d.ox - tx) + c * (d.oy - ty); let was = R * 0.5, kw = -1; for (let i = 0; i < N; i += 2) { const q = (px - s.v[i]) * s.n[i] + (py - s.v[i + 1]) * s.n[i + 1]; if (q > was) { was = q; kw = i; } } if (kw >= 0 && best < 0) { k = kw; best = (lx - s.v[k]) * s.n[k] + (ly - s.v[k + 1]) * s.n[k + 1]; }
         const ax = s.v[k], ay = s.v[k + 1], ex = s.v[(k + 2) % N] - ax, ey = s.v[(k + 3) % N] - ay, u = ((lx - ax) * ex + (ly - ay) * ey) / (ex * ex + ey * ey);
         if (best > 0 && (u < 0 || u > 1)) { const qx = lx - ax - ex * Math.max(0, Math.min(1, u)), qy = ly - ay - ey * Math.max(0, Math.min(1, u)), r = Math.hypot(qx, qy) || 0.01; pen = R - r; nx = qx / r; ny = qy / r; } else { pen = R - best; nx = s.n[k]; ny = s.n[k + 1]; }
       }
-      if (pen <= 0) return true;
+      if (pen <= 0) return;
       const wx = c * nx - n * ny, wy = n * nx + c * ny; d.x += wx * pen; d.y += wy * pen;
       if (B.isDynamic()) { /* Strahldruck: Impuls des auftreffenden Teilchens */ const at = new Vec2(d.x / S, d.y / S), u = B.getLinearVelocityFromWorldPoint(at), k = 60 / S, vn = (d.vx * k - u.x) * wx + (d.vy * k - u.y) * wy; if (vn < -0.8) B.applyLinearImpulse(new Vec2(wx * vn * DROP_KG, wy * vn * DROP_KG), at, true); }
-      return true;
-    });
   }
 }
 
 // ---------- Zeichnen: eine glatte Oberfläche statt einzelner Kugeln ----------
-const Q = 8, NX = 200, NY = 100; const F = new Float32Array(NX * NY); let used: number[] = [];
+const Q = 5, NX = 312, NY = 164, F = new Float32Array(NX * NY), RAD = 14; let used: number[] = [];
 const splat = (x: number, y: number, r: number) => {
-  const X = x / Q + 8, Y = y / Q + 8, k = r / Q; for (let j = Math.max(1, Math.ceil(Y - k)); j <= Math.min(NY - 2, Y + k); j++) for (let i = Math.max(1, Math.ceil(X - k)); i <= Math.min(NX - 2, X + k); i++) { const e = ((i - X) ** 2 + (j - Y) ** 2) / (k * k); if (e < 1) { const c = j * NX + i; if (!F[c]) used.push(c); F[c] += (1 - e) * (1 - e); } }
+  const X = x / Q + 12, Y = y / Q + 24, k = r / Q; for (let j = Math.max(1, Math.ceil(Y - k)); j <= Math.min(NY - 2, Y + k); j++) for (let i = Math.max(1, Math.ceil(X - k)); i <= Math.min(NX - 2, X + k); i++) { const e = ((i - X) ** 2 + (j - Y) ** 2) / (k * k); if (e < 1) { const c = j * NX + i; if (!F[c]) used.push(c); F[c] += (1 - e) * (1 - e); } }
 };
-/** Marching Squares über ein Dichtefeld. */
+/** Marching Squares über ein Dichtefeld: glatte Fläche mit feinem Rand und Glanzlinie an der Oberfläche. */
 export function drawWater(g: G, sim: Sim) {
   const p = sim.fluid.p; if (!p.length) return; for (const c of used) F[c] = 0; used = [];
   const last = new Map<Inst, Drop>(), solo: Drop[] = [];
   for (const d of p) {
-    if (d.rho < 0.02 && d.vy > 1 && !d.src) { solo.push(d); continue; } splat(d.x, d.y, 19); if (!d.src) continue; const e = last.get(d.src); last.set(d.src, d);
+    if (d.rho < 0.35 && !d.src && d.vy > 1.5) { solo.push(d); continue; } splat(d.x, d.y, RAD); if (!d.src) continue; const e = last.get(d.src); last.set(d.src, d);
     // Fallender Strahl: Lücken zwischen aufeinanderfolgenden Teilchen schließen
-    if (e && d.q - e.q === 1) { const l = Math.hypot(e.x - d.x, e.y - d.y); if (l > 12 && l < 70 && Math.abs(e.vx - d.vx) < 2) for (let q = 9; q < l; q += 9) splat(d.x + ((e.x - d.x) * q) / l, d.y + ((e.y - d.y) * q) / l, 17); }
+    if (e && d.q - e.q === 1) { const l = Math.hypot(e.x - d.x, e.y - d.y); if (l > 8 && l < 46 && Math.abs(e.vx - d.vx) < 1.6) for (let q = 6; q < l; q += 6) splat(d.x + ((e.x - d.x) * q) / l, d.y + ((e.y - d.y) * q) / l, 11); }
   }
-  const T = 0.42, seen = new Set<number>(), fill: number[][] = [], edge: number[] = [];
-  for (const c of used) for (const o of [c, c - 1, c - NX, c - NX - 1]) {
-    if (seen.has(o)) continue; seen.add(o); const a = F[o], b = F[o + 1], e = F[o + NX + 1], f = F[o + NX], X = ((o % NX) - 8) * Q, Y = (Math.floor(o / NX) - 8) * Q;
-    const V = [a, b, e, f], P = [X, Y, X + Q, Y, X + Q, Y + Q, X, Y + Q], out: number[] = [], cut: number[] = [];
+  const T = 0.46, edge: number[] = [], top: number[] = []; g.fillStyle = C.water; g.beginPath();
+  const cells = new Set<number>(); for (const c of used) { cells.add(c); cells.add(c - 1); cells.add(c - NX); cells.add(c - NX - 1); }
+  const full = (o: number) => F[o] >= T && F[o + 1] >= T && F[o + NX] >= T && F[o + NX + 1] >= T;
+  for (const o of cells) {
+    const X = ((o % NX) - 12) * Q, Y = (Math.floor(o / NX) - 24) * Q;
+    if (full(o)) { if (cells.has(o - 1) && full(o - 1)) continue; let n = 1; while (full(o + n)) n++; g.rect(X, Y - 0.3, n * Q, Q + 0.6); continue; } // volle Kacheln zeilenweise
+    const V = [F[o], F[o + 1], F[o + NX + 1], F[o + NX]], P = [X, Y, X + Q, Y, X + Q, Y + Q, X, Y + Q], out: number[] = [], cut: number[] = [];
     for (let i = 0; i < 4; i++) { const k = (i + 1) % 4; if (V[i] >= T) out.push(P[i * 2], P[i * 2 + 1]); if (V[i] >= T !== V[k] >= T) { const u = (T - V[i]) / (V[k] - V[i]), x = P[i * 2] + (P[k * 2] - P[i * 2]) * u, y = P[i * 2 + 1] + (P[k * 2 + 1] - P[i * 2 + 1]) * u; out.push(x, y); cut.push(x, y); } }
-    if (out.length > 4) fill.push(out); if (cut.length >= 4) edge.push(cut[0], cut[1], cut[2], cut[3]); if (cut.length === 8) edge.push(cut[4], cut[5], cut[6], cut[7]);
+    if (out.length > 4) { g.moveTo(out[0], out[1]); for (let i = 2; i < out.length; i += 2) g.lineTo(out[i], out[i + 1]); g.closePath(); }
+    for (let i = 0; i + 3 < cut.length; i += 4) { edge.push(cut[i], cut[i + 1], cut[i + 2], cut[i + 3]); if (V[2] + V[3] > V[0] + V[1] + 0.25 && Math.abs(cut[i] - cut[i + 2]) > 3) top.push(cut[i], cut[i + 1], cut[i + 2], cut[i + 3]); }
   }
-  g.lineCap = 'round'; g.strokeStyle = C.blueD; g.lineWidth = 6; g.beginPath(); for (let i = 0; i < edge.length; i += 4) { g.moveTo(edge[i], edge[i + 1]); g.lineTo(edge[i + 2], edge[i + 3]); } g.stroke();
-  g.fillStyle = C.water; g.beginPath(); for (const o of fill) { g.moveTo(o[0], o[1]); for (let i = 2; i < o.length; i += 2) g.lineTo(o[i], o[i + 1]); g.closePath(); } g.fill();
-  g.strokeStyle = C.water; g.lineWidth = 1; g.stroke();
-  // Einzelne Regentropfen: rund mit Spitze
-  for (const d of solo) { g.beginPath(); g.arc(d.x, d.y, 7, -0.35, Math.PI + 0.35); g.lineTo(d.x, d.y - 15); g.closePath(); g.lineWidth = 5; g.strokeStyle = C.blueD; g.stroke(); g.fillStyle = C.water; g.fill(); }
+  g.fill(); g.lineCap = 'round';
+  const lines = (l: number[], c: string, w: number, dy = 0) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < l.length; i += 4) { g.moveTo(l[i], l[i + 1] + dy); g.lineTo(l[i + 2], l[i + 3] + dy); } g.stroke(); };
+  lines(edge, C.blueD, 2.4); lines(top, 'rgba(255,255,255,.5)', 2.4, 4.5);
+  // Einzelne Tropfen: klein, rund mit Spitze gegen die Flugrichtung
+  for (const d of solo) { const v = Math.hypot(d.vx, d.vy) || 1, ux = d.vx / v, uy = d.vy / v, l = Math.min(11, 5 + v), a = Math.atan2(uy, ux); g.beginPath(); g.arc(d.x, d.y, 4, a - 1.9, a + 1.9); g.lineTo(d.x - ux * l, d.y - uy * l); g.closePath(); g.lineWidth = 2.4; g.strokeStyle = C.blueD; g.stroke(); g.fillStyle = C.water; g.fill(); }
 }
 export type { Body };

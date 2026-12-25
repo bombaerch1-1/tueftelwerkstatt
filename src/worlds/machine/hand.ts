@@ -5,7 +5,7 @@ const t1: MachineLevel[] = [
   { f: [['wood', 300, 160], ['rampR', 520, 420], ['basket', 780, 610]], s: [['rampR', 340, 300]] },
   { f: [['wood', 200, 260], ['long', 260, 294], ['basket', 640, 610]], s: [['fanR', 90, 255]], say: 'Puste den Ball in den Korb!' },
   { f: [['balloon', 300, 560], ['star', 560, 290]], s: [['fanR', 170, 340]], say: 'Puste den Ballon zum Stern!' },
-  { f: [['tap', 480, 200], ['flower', 700, 595]], s: [['rampR', 500, 380]] },
+  { f: [['tap', 480, 200], ['flower', 760, 595]], s: [['rampR', 500, 380]] },
   { f: [['rubber', 420, 160], ['bell', 640, 420]], s: [['trampR', 420, 625]] },
   { f: [['steel', 500, 180], ['lamp', 700, 600]], s: [['button', 500, 633]], say: 'Die Kugel drückt den Knopf. Dann geht das Licht an!' },
   { f: [['rocket', 780, 590], ['button', 610, 633], ['rampR', 340, 330]], s: [['steel', 320, 200]] },

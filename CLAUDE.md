@@ -11,7 +11,7 @@ Tablet-App (iPad, PWA) für Kinder ab 5 **ohne Lesekenntnisse**, oft mit null To
 
 ## Bedienregeln (nicht verhandelbar)
 1. Bühne 1200×800 logische Einheiten, Hintergrund füllt `view` (kann größer sein).
-2. Ecken gehören dem Rahmen: x<115,y<115 (Zurück) und x>985,y<115 (Neu, Hilfe). Spielfläche: x 40–1160, y 125–780.
+2. Ecken gehören dem Rahmen: x<115,y<115 (Zurück) und x>985,y<115 (Neu, Hilfe). Spielfläche: x 40–1160, y 125–780. Den Zurück-Knopf zeichnet nur `App` (liegt über allem, klebt an der Bildschirmecke, auch mit zweitem Finger bedienbar); eine Szene liefert dafür nur `back()`. Keine eigenen Zurück-Knöpfe.
 3. Tippziele mindestens 90 Einheiten groß, besser 110. Trefferflächen größer als die Zeichnung. Ziele rasten ab Radius 80 magnetisch ein.
 4. Ziehen immer über `Drag` aus `ui.ts` (kann auch Antippen+Antippen). Nur ein Finger, kein Doppeltipp, kein Zeitdruck, kein Verlieren, kein Zurücksetzen des ganzen Fortschritts.
 5. Fehler sind lustig oder neutral (`sfx.nope()`, Teil gleitet zurück), nie strafend. Jede Berührung reagiert sofort sichtbar + hörbar.
@@ -31,6 +31,8 @@ Tablet-App (iPad, PWA) für Kinder ab 5 **ohne Lesekenntnisse**, oft mit null To
 
 ## Maschinen-Physik
 - Wasser ist eine Teilchen-Flüssigkeit (`src/machine/fluid.ts`): staut sich, fließt, treibt Räder, hebt Schwimmkörper. Becken, Wanne, Boot und Eimer nehmen Teilchen auf (`fluid.take`) und führen einen Füllstand.
+- Gefäße laufen erst über, wenn der Spiegel am Rand steht (Test „Überlaufen erst am Rand“). Teilchenabstand ≈ 9,5 px; wer `H`, `DROP_A` oder `FLOW` ändert, muss alle Füllmengen und Wasser-Rätsel nachprüfen.
+- Bau-Modelle (`src/worlds/build`): kein Klotz plus Kleinkram. Mindestens 5/7/7 Teile je Stufe, größter Flächenanteil begrenzt (`tests/build.test.ts`). Übersicht: `tools/gallery.html?t=3&a=0&n=6` im Dev-Server. Die Ablage zeigt höchstens 6/8/9 Teile, der Rest rückt nach.
 - Ein Teil, das auf „etwas trifft mich“ reagiert, prüft `heavy(o)` oder `solid(o)`, nie `kind === 'ball'`. `tests/physics.test.ts` prüft die Matrix Gegenstand × Auslöser; neue Gegenstände dort eintragen.
 - Strom: `links()` verbindet Teile in Reichweite automatisch, selbst gesteckte Kabel gehen vor. Schalter und Relais haben `pass`, Relais zusätzlich `ctl` (Steueranschluss).
 - Nach Änderungen an der Physik `tests/machine.test.ts` laufen lassen und wacklige Level neu suchen (`tools/mine.mjs`, Salz mit `W` am Anfang = Wasser).

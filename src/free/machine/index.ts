@@ -32,10 +32,9 @@ type Plug = { k: Tok; p: Port };
 /** Freie Werkstatt: endlos viele Teile, acht Werkbänke, die sich selbst speichern. */
 class Workshop implements Scene {
   private t = 0; private fx = new Fx(); private parts: Tok[] = []; private sim: Sim | null = null; private live: Inst[] = []; private cat = 0; private page = 0; private save: Save; private gallery = false; private cheer = new Set<Inst>(); private extra = 0; private cords: Cord[] = []; private plug: Plug | null = null; private tip: Pt = { x: 0, y: 0 };
-  private back: Btn; private play: Btn; private prev: Btn; private next: Btn; private album: Btn; private trash: Btn; private hold = -1; private hot: Btn | null = null; private drag: Drag<Tok>; private tray: Tok[] = [];
+  private play: Btn; private prev: Btn; private next: Btn; private album: Btn; private trash: Btn; private hold = -1; private hot: Btn | null = null; private drag: Drag<Tok>; private tray: Tok[] = [];
   constructor(private exit_: () => void) {
     const s = store.getSave<Save>('machine'); this.save = s && Array.isArray(s.b) ? s : { cur: EXAMPLES.length, b: [...EXAMPLES, [], [], []] }; const o = this.save; o.w ??= []; while (o.b.length < 8) o.b.push([]); MORE.forEach((m, i) => { if (!o.b[8 + i]) { o.b[8 + i] = m.b; o.w![8 + i] = m.w; } }); this.load(o.cur);
-    this.back = new Btn(60, 60, 44, 'back', C.red, () => (this.gallery ? (this.gallery = false) : this.exit_()));
     this.play = new Btn(1118, 690, 62, 'play', C.green, () => (this.sim ? this.stop() : this.start()));
     this.prev = new Btn(1076, 604, 26, 'prev', C.yellow, () => { this.page--; this.fill(); }); this.next = new Btn(1158, 604, 26, 'next', C.yellow, () => { this.page++; this.fill(); });
     this.album = new Btn(1036, 60, 40, 'album', C.blue, () => { this.stop(); this.gallery = true; say('Deine Werkbänke!'); }); this.trash = new Btn(1140, 60, 40, 'trash', C.metal, () => { /* nur halten */ });
@@ -50,6 +49,7 @@ class Workshop implements Scene {
     });
     this.fill();
   }
+  back() { return () => { if (this.gallery) this.gallery = false; else this.exit_(); }; }
   enter() { say('Bau, was du willst!'); }
   exit() { hush(); }
   private load(i: number) { this.save.cur = i; this.parts = (this.save.b[i] ?? []).filter((q) => PARTS[q[0]]).map((q) => ({ it: inst(q), tray: false })); const all = this.save.b[i] ?? [], at = (n: number) => { const q = all[n]; return q && PARTS[q[0]] ? this.parts[all.slice(0, n).filter((z) => PARTS[z[0]]).length] : undefined; }; this.cords = (this.save.w?.[i] ?? []).flatMap(([a, b, p]) => { const A = at(a), B = at(b); return A && B ? [{ a: A, b: B, p }] : []; }); }
@@ -113,13 +113,12 @@ class Workshop implements Scene {
     if (this.hold > 0) { g.beginPath(); g.arc(1140, 60, 50, -1.57, -1.57 + this.hold * 6.283); g.lineWidth = 9; g.strokeStyle = C.red; g.stroke(); }
     if (this.gallery) {
       g.fillStyle = 'rgba(29,58,69,.6)'; g.fillRect(v.x, v.y, v.w, v.h);
-      for (let i = 0; i < BENCHES; i++) { const c = this.card(i), b = this.save.b[i] ?? []; box(g, c.x - 108, c.y - 110, 216, 220, 26, i === this.save.cur ? C.yellow : C.cream); box(g, c.x - 96, c.y - 90, 192, 180, 14, '#d5e5d0', 4); g.save(); g.beginPath(); g.rect(c.x - 94, c.y - 88, 188, 176); g.clip(); at(g, c.x - 94, c.y - 24, () => { line(g, [0, FLOOR, WIDE, FLOOR], C.ink, 12); for (const q of b) if (PARTS[q[0]]) drawInst(g, inst(q), this.t); }, 0, 0.132); g.restore(); if (!b.length) { line(g, [c.x - 24, c.y, c.x + 24, c.y], C.greenD, 12); line(g, [c.x, c.y - 24, c.x, c.y + 24], C.greenD, 12); } }
+      for (let i = 0; i < BENCHES; i++) { const c = this.card(i), b = this.save.b[i] ?? []; box(g, c.x - 108, c.y - 110, 216, 220, 26, i === this.save.cur ? C.yellow : C.cream); box(g, c.x - 96, c.y - 90, 192, 180, 14, '#d5e5d0', 4); g.save(); g.beginPath(); g.rect(c.x - 94, c.y - 88, 188, 176); g.clip(); { /* auf den Inhalt zoomen */ const l = b.filter((q) => PARTS[q[0]]), X = l.flatMap((q) => [q[1] - PARTS[q[0]].w / 2, q[1] + PARTS[q[0]].w / 2]), Y = l.map((q) => q[2] - PARTS[q[0]].h / 2), x0 = Math.min(560, ...X), x1 = Math.max(860, ...X), y0 = Math.min(520, ...Y), z = Math.min(180 / (x1 - x0), 158 / (FLOOR - y0), 0.42); at(g, c.x, c.y + 72, () => { g.translate(-(l.length ? (Math.min(...X) + Math.max(...X)) / 2 : 700), -FLOOR); g.fillStyle = C.wood; g.fillRect(-2000, FLOOR, 6000, 400); line(g, [-2000, FLOOR, 4000, FLOOR], C.ink, 9); for (const q of l) drawInst(g, inst(q), this.t, q[1], q[2] - PARTS[q[0]].h * 0.25, 1.5); }, 0, z); } g.restore(); if (!b.length) { line(g, [c.x - 24, c.y, c.x + 24, c.y], C.greenD, 12); line(g, [c.x, c.y - 24, c.x, c.y + 24], C.greenD, 12); } }
     }
-    this.back.draw(g); this.fx.draw(g);
+    this.fx.draw(g);
   }
   private card(i: number) { return { x: 132 + (i % 5) * 234, y: 270 + Math.floor(i / 5) * 280 }; }
   down(p: Pt) {
-    if (this.back.down(p)) { this.hot = this.back; return true; }
     if (this.gallery) { for (let i = 0; i < BENCHES; i++) { const c = this.card(i); if (Math.abs(p.x - c.x) < 115 && Math.abs(p.y - c.y) < 130) { this.load(i); this.store(); this.gallery = false; sfx.good(); return true; } } return true; }
     for (const b of [this.album, this.trash, this.play, this.prev, this.next]) if (b.down(p)) { this.hot = b; if (b === this.trash) { this.hold = 0; say('Halte gedrückt, dann wird aufgeräumt.'); } return true; }
     if (p.y < 118) { const i = CATS.findIndex((_, j) => Math.abs(p.x - (178 + j * 134)) < 67); if (i >= 0) { this.stop(); this.cat = i; this.page = 0; this.fill(); this.drag.selected = null; sfx.tap(); say(CATS[i].say); return true; } }

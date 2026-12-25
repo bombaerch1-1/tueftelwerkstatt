@@ -8,7 +8,7 @@ import { Drive } from './drive';
 import { Album, Garage } from './garage';
 import { EXAMPLES, copy, drawVehicle, load, openCopy, persist } from './model';
 
-type Page = { enter(): void; update(dt: number): void; draw(g: G, v: View): void; down(p: Pt): boolean; move?(p: Pt): void; up(p: Pt): void };
+type Page = { leave: () => void; enter(): void; update(dt: number): void; draw(g: G, v: View): void; down(p: Pt): boolean; move?(p: Pt): void; up(p: Pt): void };
 
 export class VehicleScene implements Scene {
   private s = load(); page!: Page; private next: (() => Page) | null = null; private door = 0; private view: View = { x: 0, y: 0, w: 1200, h: 800 };
@@ -16,7 +16,7 @@ export class VehicleScene implements Scene {
   constructor(private exitTo: () => void) { this.page = this.garage(); }
   private garage(): Page { return new Garage(this.s, this.exitTo, () => this.go(() => this.album()), () => this.go(() => this.drive())); }
   private album(): Page { return new Album(this.s, () => this.go(() => this.garage()), (slot, ex) => { if (ex >= 0) openCopy(this.s, EXAMPLES[ex].v); else { persist(this.s); this.s.sel = slot; this.s.cur = copy(this.s.slots[slot] ?? []); persist(this.s); } this.go(() => this.garage()); }); }
-  private drive(): Page { return new Drive(copy(this.s.cur), this.s.theme, () => this.go(() => this.garage()), this.exitTo, (i) => { this.s.theme = i; persist(this.s); }); }
+  private drive(): Page { return new Drive(copy(this.s.cur), this.s.theme, () => this.go(() => this.garage()), () => this.go(() => this.garage()), (i) => { this.s.theme = i; persist(this.s); }); }
   /** Wechsel mit Rolltor */
   private go(f: () => Page) { if (this.next || this.door < 0) return; this.next = f; this.door = 0.001; sfx.whoosh(); }
   enter() {
@@ -27,6 +27,7 @@ export class VehicleScene implements Scene {
     const u = (e: PointerEvent) => { if (e.pointerId === this.second) { this.second = null; if (this.page instanceof Drive) this.page.extraUp(); } };
     addEventListener('pointerdown', d); addEventListener('pointerup', u); addEventListener('pointercancel', u); this.off = () => { removeEventListener('pointerdown', d); removeEventListener('pointerup', u); removeEventListener('pointercancel', u); };
   }
+  back() { return this.next ? null : this.page.leave; }
   exit() { this.off?.(); hush(); persist(this.s); }
   update(dt: number) {
     if (this.next) { this.door += dt * 3.4; if (this.door >= 1.15) { this.page = this.next(); this.next = null; this.door = -1.1; this.page.enter(); } } else if (this.door < 0) this.door = Math.min(0, this.door + dt * 3);

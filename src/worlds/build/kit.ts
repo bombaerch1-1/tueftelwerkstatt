@@ -142,7 +142,16 @@ export function steam(g: G, x: number, y: number, t: number, dx = -60, up = 130,
 export function flame(g: G, x: number, y: number, w: number, h: number, t: number) { for (const [k, c] of [[1, C.red], [0.72, C.orange], [0.42, C.glow]] as const) { const q = h * k * (0.9 + 0.13 * Math.sin(t * 31 + k * 9)), a = (w * k) / 2; g.beginPath(); g.moveTo(x - a, y); g.quadraticCurveTo(x - a * 1.3, y + q * 0.45, x + Math.sin(t * 23) * 6, y + q); g.quadraticCurveTo(x + a * 1.3, y + q * 0.45, x + a, y); g.closePath(); ink(g, c, k === 1 ? 4 : 0); } }
 export function bubbles(g: G, x: number, y: number, t: number, n = 7, up = 240, w = 40, c = 'rgba(255,255,255,.55)') { for (let i = 0; i < n; i++) { const a = V(t * 0.6 + i / n + i * 0.37); circle(g, x + Math.sin(i * 4 + t * 3) * w * (0.4 + a), y - up * a, 5 + (i % 3) * 5, c, 3, 'rgba(255,255,255,.9)'); } }
 /** Wasserstrahl / Schüttgut: Tropfen auf einer Wurfbahn. */
-export function jet(g: G, x: number, y: number, vx: number, vy: number, t: number, c: string = C.water, r = 9, life = 0.9, n = 16) { for (let i = 0; i < n; i++) { const a = V(t / life + i / n) * life; if (a > t) continue; const q = c === C.water ? 1 : 0.65 + V(i * 0.618) * 0.7, u = c === C.water ? 1 : 0.7 + V(i * 0.37) * 0.6, X = x + vx * a * q, Y = y + vy * a * u + 420 * a * a, k = r * (0.7 + a * 0.7) * u; circle(g, X, Y, k, c, c === C.water ? 0 : 3); circle(g, X - k * 0.3, Y - k * 0.3, r * 0.3, 'rgba(255,255,255,.7)', 0); } }
+/** Wasserstrahl (zusammenhängend, am Ende in Tropfen zerfallend) oder fliegende Krümel. */
+export function jet(g: G, x: number, y: number, vx: number, vy: number, t: number, c: string = C.water, r = 9, life = 0.9, n = 16) {
+  if (c === C.water) {
+    const P = (a: number) => [x + vx * a, y + vy * a + 420 * a * a], end = Math.min(t, life * 0.72), p: number[] = []; if (end <= 0) return; for (let a = 0; a <= end + 0.001; a += 0.03) { const [X, Y] = P(a); p.push(X, Y + Math.sin(a * 34 - t * 26) * a * 4); }
+    if (p.length > 2) { line(g, p, C.blueD, r * 1.5 + 5); line(g, p, C.water, r * 1.5); g.save(); g.translate(-1, -r * 0.35); line(g, p, 'rgba(255,255,255,.55)', r * 0.28); g.restore(); }
+    for (let i = 0; i < n; i++) { const a = life * (0.62 + V(t * 1.5 + i * 0.618) * 0.5); if (a > t) continue; const [X, Y] = P(a); circle(g, X + Math.sin(i * 7) * 9 * a, Y + Math.cos(i * 5) * 16 * a, r * (0.28 + V(i * 0.37) * 0.22), C.water, 2.2, C.blueD); }
+    return;
+  }
+  for (let i = 0; i < n; i++) { const a = V(t / life + i / n) * life; if (a > t) continue; const q = 0.65 + V(i * 0.618) * 0.7, u = 0.7 + V(i * 0.37) * 0.6, X = x + vx * a * q, Y = y + vy * a * u + 420 * a * a, k = r * (0.7 + a * 0.7) * u; circle(g, X, Y, k, c, 3); circle(g, X - k * 0.3, Y - k * 0.3, r * 0.3, 'rgba(255,255,255,.7)', 0); }
+}
 export function beam(g: G, p: number[], a = 0.55) { poly(g, p, `rgba(255,236,130,${a})`, 0); }
 export function wave(g: G, x: number, y: number, t: number, dir = 1, n = 3, c: string = C.cream) { for (let i = 0; i < n; i++) { const a = V(t * 1.4 + i / n); g.beginPath(); g.arc(x, y, 30 + a * 90, dir > 0 ? -0.7 : Math.PI - 0.7, dir > 0 ? 0.7 : Math.PI + 0.7); g.globalAlpha = 1 - a; ink(g, null, 8, c); g.globalAlpha = 1; } }
 export function note(g: G, x: number, y: number, s: number, c: string) { line(g, [x + s * 0.32, y, x + s * 0.32, y - s * 1.3], C.ink, s * 0.18); poly(g, [x + s * 0.32, y - s * 1.3, x + s, y - s * 0.95, x + s, y - s * 0.6, x + s * 0.32, y - s * 0.95], C.ink, 2); el(g, x, y, s * 0.42, s * 0.32, c, 4, -0.3); }

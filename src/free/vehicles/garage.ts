@@ -20,10 +20,10 @@ const TCOL = [C.wood, C.mint, C.yellow, C.blue, C.pink];
 export class Garage {
   private t = 0; private tab = 0; private page = [0, 0, 0, 0, 0]; private fx = new Fx(); private an = new WeakMap<Cell, Anim>(); private btns: Btn[]; private playB: Btn; private trashB: Btn; private drag: Drag<Tok>; private toks = new Map<string, Tok>();
   private press: Btn | null = null; private armed = 0; private hover: { x: number; y: number } | null = null; private idle = 0; private placed = 0; private back: { p: Part; x: number; y: number; tx: number; ty: number; t: number } | null = null; private tabJ = 0; private start = 0; private falls: { c: Cell; x: number; y: number; vy: number; vx: number; a: number }[] = [];
-  constructor(private s: Save, exit: () => void, album: () => void, private play: () => void) {
+  constructor(private s: Save, readonly leave: () => void, album: () => void, private play: () => void) {
     this.playB = new Btn(1098, 226, 82, 'play', C.green, () => this.launch()); this.playB.pulse = true;
     this.trashB = new Btn(TRASH.x, TRASH.y, 62, (g) => this.bin(g), C.metal, () => { this.armed = this.armed ? 0 : 7; if (this.armed) say('Was soll weg?'); });
-    this.btns = [new Btn(60, 60, 44, 'back', C.red, exit), new Btn(1098, 62, 46, 'album', C.yellow, album), this.playB, this.trashB, new Btn(82, TY + 46, 48, 'prev', C.orange, () => this.turn(-1)), new Btn(1118, TY + 46, 48, 'next', C.orange, () => this.turn(1))];
+    this.btns = [new Btn(1098, 62, 46, 'album', C.yellow, album), this.playB, this.trashB, new Btn(82, TY + 46, 48, 'prev', C.orange, () => this.turn(-1)), new Btn(1118, TY + 46, 48, 'next', C.orange, () => this.turn(1))];
     this.drag = new Drag<Tok>({ pick: (p) => this.pick(p), pos: (t) => this.pos(t), drop: (t, p) => this.drop(t, p), tap: (t) => this.tap(t) });
   }
   enter() { say('Erfinde ein Fahrzeug! Der grüne Knopf fährt los.'); }
@@ -139,9 +139,9 @@ function wall(g: G, t: number) {
 /** Garage mit 6 Stellplätzen und 8 Ideen zum Umbauen. */
 export class Album {
   private t = 0; private tab = 0; private btns: Btn[]; private bin: Btn; private press: Btn | null = null; private hit = -1; private armed = 0; private fx = new Fx();
-  constructor(private s: Save, back: () => void, private open: (slot: number, ex: number) => void) {
+  constructor(private s: Save, readonly leave: () => void, private open: (slot: number, ex: number) => void) {
     this.bin = new Btn(1118, 690, 56, 'trash', C.metal, () => { this.armed = this.armed ? 0 : 7; if (this.armed) say('Welches Fahrzeug soll weg?'); });
-    this.btns = [new Btn(60, 60, 44, 'back', C.red, back), new Btn(520, 62, 50, (g) => house(g), C.yellow, () => this.set(0)), new Btn(680, 62, 50, 'bulb', C.mint, () => this.set(1)), this.bin];
+    this.btns = [new Btn(520, 62, 50, (g) => house(g), C.yellow, () => this.set(0)), new Btn(680, 62, 50, 'bulb', C.mint, () => this.set(1)), this.bin];
   }
   enter() { say('Welches Fahrzeug möchtest du?'); }
   private set(i: number) { this.tab = i; this.t = 0; this.armed = 0; this.bin.visible = !i; say(i ? 'Ideen zum Umbauen' : 'Deine Fahrzeuge'); }

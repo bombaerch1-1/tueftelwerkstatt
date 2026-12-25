@@ -16,8 +16,9 @@ export class LevelsScene implements Scene {
     this.tier = store.profile?.tier ?? 1;
     const last = store.profile?.last[w.id]; const m = last && w.levels.find((l) => l.id === last); if (m) this.tier = m.tier;
     this.prev = new Btn(56, 460, 42, 'prev', C.cream, () => this.turn(-1)); this.nxt = new Btn(1144, 460, 42, 'next', C.cream, () => this.turn(1));
-    this.btns = [new Btn(60, 60, 44, 'back', C.red, () => nav.home()), this.prev, this.nxt]; this.jump();
+    this.btns = [this.prev, this.nxt]; this.jump();
   }
+  back() { return () => nav.home(); }
   private get list() { return this.w.levels.filter((l) => l.tier === this.tier); }
   private get open() { return this.list.find((l) => !store.isDone(l.id)) ?? null; }
   private jump() { const o = this.open; this.page = o ? Math.floor((o.n - 1) / PER) : 0; this.t = 0; }

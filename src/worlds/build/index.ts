@@ -10,6 +10,8 @@ import { T3 } from './tier3';
 
 const MODELS: Model[][] = [T1, T2, T3];
 export const modelOf = (l: LevelInfo) => MODELS[l.tier - 1][l.n - 1];
+/** So viele Teile liegen gleichzeitig in der Ablage (je Stufe). */
+const SLOTS = [6, 8, 9];
 const DARK = '#48707e', DARK2 = '#6f93a1', EDGE = '#fff4dc';
 
 function chain(g: G, m: Model, i: number, t: number) {
@@ -23,22 +25,28 @@ function whole(g: G, m: Model, t: number) {
 }
 
 /** Ein Teil in der Ablage. i < Anzahl Modellteile: gehört zum Modell, sonst Quatsch-Teil. */
-interface Piece { i: number; d: D; b: Box; home: Pt; x: number; y: number; s: number; ts: number; placed: boolean; pop: number; wob: number }
+interface Piece { i: number; d: D; b: Box; home: Pt; x: number; y: number; s: number; ts: number; slot: number; placed: boolean; pop: number; wob: number }
 
 class Build implements Puzzle {
-  private pcs: Piece[]; private drag: Drag<Piece>; private live = 0; private won = false; private count = 0; private t = 0; private flash: number[] = []; private flashT = 0; private R: number; private sndT = 0;
+  private pcs: Piece[]; private drag: Drag<Piece>; private live = 0; private won = false; private count = 0; private t = 0; private flash: number[] = []; private flashT = 0; private R: number; private sndT = 0; private slotX: (k: number) => number;
   constructor(private m: Model, private l: LevelInfo, private ctx: PuzzleCtx) {
     const ds: { i: number; d: D; b: Box }[] = m.parts.map((p, i) => ({ i, d: p.d, b: bounds(p) })); (m.decoys ?? []).forEach((d, k) => ds.push({ i: m.parts.length + k, d, b: measure(d) }));
-    const order = rng(l.id).shuffle(ds), n = order.length, st = Math.min(230, 1090 / n), M = Math.max(...ds.map((o) => Math.max(o.b.w, o.b.h)));
-    this.pcs = order.map((o, k) => { const x = 600 + (k - (n - 1) / 2) * st, y = 706, q = clamp((Math.max(o.b.w, o.b.h) / M) ** 0.22, 0.72, 1), ts = Math.min(1, ((st - 22) / o.b.w) * q, (124 / o.b.h) * q); return { ...o, home: { x, y }, x, y, s: ts, ts, placed: false, pop: 0, wob: 0 }; });
+    const order = rng(l.id).shuffle(ds), n = Math.min(order.length, SLOTS[l.tier - 1]), st = Math.min(230, 1090 / n), M = Math.max(...ds.map((o) => Math.max(o.b.w, o.b.h)));
+    this.slotX = (k) => 600 + (k - (n - 1) / 2) * st; this.pcs = order.map((o) => { const x = -900, y = 706, q = clamp((Math.max(o.b.w, o.b.h) / M) ** 0.22, 0.72, 1), ts = Math.min(1, ((st - 22) / o.b.w) * q, (124 / o.b.h) * q); return { ...o, home: { x, y }, x, y, s: ts, ts, slot: -1, placed: false, pop: 0, wob: 0 }; });
+    for (let k = 0; k < n; k++) this.refill(k);
     this.R = l.tier === 1 ? 130 : l.tier === 2 ? 105 : 95;
     const half = Math.max(50, st / 2);
     this.drag = new Drag<Piece>({
-      pick: (p) => this.pcs.find((c) => !c.placed && Math.abs(p.x - c.x) <= half && Math.abs(p.y - c.y) <= 76) ?? null,
+      pick: (p) => this.pcs.find((c) => !c.placed && c.slot >= 0 && Math.abs(p.x - c.x) <= half && Math.abs(p.y - c.y) <= 76) ?? null,
       pos: (c) => ({ x: c.x, y: c.y }),
       drop: (c, p) => this.drop(c, p),
       tap: (c) => { c.wob = 1; },
     });
+  }
+  /** Freier Platz in der Ablage: das nächste Teil rückt nach. Es liegen immer mindestens zwei Teile bereit, die jetzt schon passen. */
+  private refill(k: number) {
+    const wait = this.pcs.filter((c) => !c.placed && c.slot < 0), fits = (c: Piece) => c.i < this.m.parts.length && !this.missing(c.i).length; if (!wait.length) return;
+    const c = (this.pcs.filter((q) => !q.placed && q.slot >= 0 && fits(q)).length < 2 && wait.find(fits)) || wait[0]; c.slot = k; c.x = c.home.x = this.slotX(k); c.y = this.live ? 706 : 860; if (this.count === 0) c.y = 706;
   }
   private lift(c: Piece) { return c.b.h > 190 ? 30 : 60; }
   private isPlaced(i: number) { return this.pcs.some((c) => c.i === i && c.placed); }
@@ -58,14 +66,14 @@ class Build implements Puzzle {
     if (j < 0) { if (moved) { sfx.nope(); c.wob = 1; } else sfx.tap(); return; }
     const miss = this.missing(j); if (miss.length) { sfx.nope(); c.wob = 1; this.flash = miss; this.flashT = 1.6; return; }
     if (j !== c.i) { const o = this.pcs.find((x) => x.i === j)!; o.i = c.i; o.d = this.m.parts[c.i].d; o.b = bounds(this.m.parts[c.i]); c.i = j; c.d = this.m.parts[j].d; c.b = bounds(this.m.parts[j]); }
-    c.placed = true; c.pop = 1; c.x = c.b.x; c.y = c.b.y; sfx.snap(); sfx.note(this.count++); fx.sparks(c.x, c.y, 14); fx.puff(c.x, c.y, 4);
+    c.placed = true; const slot = c.slot; c.slot = -1; c.pop = 1; c.x = c.b.x; c.y = c.b.y; sfx.snap(); sfx.note(this.count++); fx.sparks(c.x, c.y, 14); fx.puff(c.x, c.y, 4);
     if (this.l.tier < 3) this.ctx.say(`${this.m.parts[j].n}!`);
-    if (this.m.parts.every((_, i) => this.isPlaced(i))) { this.live = 0.0001; sfx.power(); }
+    if (this.m.parts.every((_, i) => this.isPlaced(i))) { this.live = 0.0001; sfx.power(); } else this.refill(slot);
   }
   update(dt: number) {
     this.t += dt; this.flashT = Math.max(0, this.flashT - dt);
     for (const c of this.pcs) {
-      c.pop = Math.max(0, c.pop - dt * 1.8); c.wob = Math.max(0, c.wob - dt * 2.2); if (c.placed) continue;
+      c.pop = Math.max(0, c.pop - dt * 1.8); c.wob = Math.max(0, c.wob - dt * 2.2); if (c.placed || c.slot < 0) continue;
       const held = this.drag.item === c && this.drag.active, k = 1 - Math.exp(-dt * 14); c.s = lerp(c.s, held ? 1 : c.ts, k);
       if (!held) { c.x = lerp(c.x, c.home.x, k * 0.7); c.y = lerp(c.y, c.home.y, k * 0.7); }
     }
@@ -78,7 +86,7 @@ class Build implements Puzzle {
     const m = this.m, dark = isDark(m); bench(g, v, '#a9d8a0', 'rgba(255,255,255,.2)');
     const t = Math.max(0, this.live - 0.3); scenery(g, m, t);
     if (!this.live) { rr(g, 40, 626, 1120, 158, 34); ink(g, C.woodD, 6); rr(g, 52, 636, 1096, 138, 26); ink(g, C.cream, 0); }
-    else { const k = ease(clamp(this.live * 2, 0, 1)); g.save(); g.translate(0, k * 220); rr(g, 40, 626, 1120, 158, 34); ink(g, C.woodD, 6); rr(g, 52, 636, 1096, 138, 26); ink(g, C.cream, 0); for (const c of this.pcs) if (!c.placed) this.piece(g, c, c.x, c.y); g.restore(); }
+    else { const k = ease(clamp(this.live * 2, 0, 1)); g.save(); g.translate(0, k * 220); rr(g, 40, 626, 1120, 158, 34); ink(g, C.woodD, 6); rr(g, 52, 636, 1096, 138, 26); ink(g, C.cream, 0); for (const c of this.pcs) if (!c.placed && c.slot >= 0) this.piece(g, c, c.x, c.y); g.restore(); }
     g.save(); rr(g, PAN.x, PAN.y, PAN.w, PAN.h, 36); g.clip();
     if (this.live) { whole(g, m, t); }
     else {
@@ -98,7 +106,7 @@ class Build implements Puzzle {
     g.restore();
     for (const c of this.pcs) if (c.placed && c.pop > 0) { const k = pop((1 - c.pop) * 4) * Math.min(1, c.pop * 4); screw(g, c.b.x, c.b.y, 20 * Math.max(0.01, k), (1 - c.pop) * 14); }
     if (!this.live) {
-      for (const c of this.pcs) if (!c.placed && !(this.drag.item === c && this.drag.active)) this.piece(g, c, c.x, c.y, this.drag.selected === c);
+      for (const c of this.pcs) if (!c.placed && c.slot >= 0 && !(this.drag.item === c && this.drag.active)) this.piece(g, c, c.x, c.y, this.drag.selected === c);
       const c = this.drag.item; if (c && this.drag.active) { let q = this.drag.posOf(c); q = { x: q.x, y: q.y - this.lift(c) * clamp((c.home.y - q.y) / 60 + 0.4, 0, 1) }; const j = this.target(c, this.drag.at); if (j >= 0) { const b = bounds(m.parts[j]); q = { x: lerp(q.x, b.x, 0.45), y: lerp(q.y, b.y, 0.45) }; } this.piece(g, c, q.x, q.y); }
     }
   }
@@ -115,7 +123,7 @@ class Build implements Puzzle {
   up(p: Pt) { this.drag.up(p); }
   hint(): Gesture | null {
     if (this.live) return null;
-    const i = this.m.parts.findIndex((_, k) => !this.isPlaced(k) && !this.missing(k).length), c = this.pcs.find((x) => x.i === i); if (!c) return null;
+    const c = this.pcs.filter((x) => !x.placed && x.slot >= 0 && x.i < this.m.parts.length && !this.missing(x.i).length).sort((a, b) => a.i - b.i)[0]; if (!c) return null;
     return { kind: 'drag', path: [{ x: c.x, y: c.y }, { x: c.b.x, y: c.b.y }] };
   }
 }

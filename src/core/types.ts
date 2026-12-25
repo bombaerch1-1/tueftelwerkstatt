@@ -21,6 +21,8 @@ export interface Scene {
   up(p: Pt): void;
   enter?(): void;
   exit?(): void;
+  /** Einen Schritt zurück. Der Rahmen zeichnet dafür immer denselben roten Knopf oben links; null = kein Zurück. */
+  back?(): (() => void) | null;
 }
 
 /** Eine einzelne Kinder-Geste. Wird von der Geisterhand vorgemacht UND vom Test-Bot ausgeführt. */

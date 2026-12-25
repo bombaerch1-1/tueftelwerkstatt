@@ -17,7 +17,7 @@ export class PlayScene implements Scene {
   constructor(private world: World, private level: LevelInfo) {
     this.bulbB = new Btn(1140, 60, 44, 'bulb', C.yellow, () => this.help());
     this.nextB = new Btn(780, 420, 92, 'next', C.green, () => this.goNext()); this.nextB.visible = false; this.nextB.pulse = true;
-    this.btns = [new Btn(60, 60, 44, 'back', C.red, () => nav.levels(world.id)), this.bulbB, new Btn(1036, 60, 38, 'again', C.blue, () => this.restart())];
+    this.btns = [this.bulbB, new Btn(1036, 60, 38, 'again', C.blue, () => this.restart())];
     this.autoHelp = level.tier === 1 && level.n <= 2 && !store.isDone(level.id);
     this.make();
   }
@@ -25,6 +25,7 @@ export class PlayScene implements Scene {
     this.pz?.exit?.(); this.ghost = null; this.won = 0; this.idle = 0; this.nextB.visible = false;
     this.pz = this.world.create(this.level, { win: () => this.win(), say, sfx, fx: this.fx });
   }
+  back() { return () => nav.levels(this.world.id); }
   enter() { say(this.world.intro(this.level)); }
   exit() { hush(); this.pz.exit?.(); }
   private restart() { this.make(); }

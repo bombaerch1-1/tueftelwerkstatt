@@ -52,7 +52,7 @@ describe('Freies Wasser', () => {
   });
   it.each(['wood', 'duck', 'ping'])('%s schwimmt auf', (id) => { const s = fill([id, 610, 600]), t = Math.min(...s.fluid.p.map((d) => d.y)); expect(Math.abs(y(s, id) - t)).toBeLessThan(26); });
   it('Stahl bleibt unten', () => expect(y(fill(['steel', 610, 600]), 'steel')).toBeGreaterThan(625));
-  it('Pumpe senkt den Beckenspiegel', () => expect(go([['battery', 760, 600], ['pump', 560, 520], POOL], 6).parts[2].w).toBeLessThan(0.9));
+  it('Pumpe senkt den Beckenspiegel', () => expect(go([['battery', 760, 600], ['pump', 560, 520], POOL], 6).parts[2].w).toBeLessThan(0.8));
 });
 describe('Jeder Gegenstand löst aus, was er auslösen müsste', () => {
   const all = ['steel', 'rubber', 'wood', 'ping', 'beach', 'bowl', 'duck', 'crate', 'weight', 'domino', 'cart', 'tub', 'boat'];
@@ -73,4 +73,15 @@ describe('Kabel, Schalter, Relais', () => {
     expect(run(rel('relayN'), W).parts[4].on).toBe(true); expect(run(rel('relayN'), W, 1, press).parts[4].on).toBe(false);
   });
   it('Relais ohne Hauptstrom liefert nichts', () => expect(run(rel('relay'), [W[0], W[2]].concat([]), 1, (s) => { s.wires = s.wires.filter((w) => w[1] !== s.parts[2] || w[2] === 'c'); s.parts[1].def.touch!(s, s.parts[1]); }).parts[4].on).toBe(false));
+});
+
+describe('Überlaufen erst am Rand', () => {
+  // Erster Tropfen, der über den Rand läuft (ohne Quelle), und der Abstand des Spiegels zum Rand in diesem Moment
+  const first = (l: Placed[], gap: (s: Sim) => number) => { const s = new Sim(l.map(inst)); while (s.t < 16) { s.step(); if (s.fluid.p.some((d) => !d.src)) return gap(s); } return null; };
+  it('Wanne, Eimer und Becken', () => {
+    const tub = first([['tap', 494, 250], ['tub', 500, 607]], (s) => { const w = s.parts[1]; return 84 - 9 - w.w * 72; });
+    const bucket = first([['tap', 594, 200], ['bucket', 600, 605]], (s) => 92 - s.parts[1].a * 74);
+    const pool = first([['tap', 420, 250], ['tap', 560, 250], POOL], (s) => 107 - s.parts[2].w * 105 - s.parts[2].dy);
+    for (const d of [tub, bucket, pool]) { expect(d).not.toBeNull(); expect(d!).toBeGreaterThanOrEqual(-3); expect(d!).toBeLessThan(8); }
+  });
 });
