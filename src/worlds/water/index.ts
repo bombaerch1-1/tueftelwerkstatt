@@ -35,6 +35,7 @@ class Pipes implements Puzzle {
       if (prev && this.wet[i] < 1) { this.wet[i] = Math.min(1, this.wet[i] + dt * speed); if (this.wet[i] === 1) this.ctx.sfx.note(Math.min(d, 14)); }
       else if (!prev) this.wet[i] = 0;
     });
+    const run = this.wet.filter((w) => w > 0).length, out = this.fill.filter((v) => v > 0).length; if (run && dt && !this.sent) this.ctx.sfx.water(Math.min(1, 0.3 + run * 0.02 + out * 0.3), out ? 1 : 0.86);
     this.b.targets.forEach((tg, k) => {
       const i = tg.row * this.b.cols + this.b.cols - 1;
       const on = f.hit[k] && this.wet[i] >= 1 && (tg.kind === 'cat' || f.liquid[i] === tg.liquid) && !f.mixed;
@@ -43,7 +44,7 @@ class Pipes implements Puzzle {
       if (on && before === 0) {
         const x = this.ox + this.b.cols * this.s + 110, y = this.centre(i).y;
         this.ctx.sfx.splash(); this.ctx.fx.drops(x, y, 8, tg.liquid ? C.orange : C.water);
-        if (tg.kind === 'cat') { this.ctx.sfx.boing(); if (!this.warned) { this.warned = true; this.ctx.say('Miau! Die Katze wird nass. Dreh den Hahn zu.'); } }
+        if (tg.kind === 'cat') { this.ctx.sfx.meow(); if (!this.warned) { this.warned = true; this.ctx.say('Miau! Die Katze wird nass. Dreh den Hahn zu.'); } }
       }
     });
     if (f.solved) {
@@ -127,8 +128,8 @@ class Pipes implements Puzzle {
     const i = this.cellAt(p), c = i < 0 ? null : this.b.cells[i];
     if (!c || this.f.solved) { this.ctx.fx.puff(p.x, p.y, 3); this.ctx.sfx.bump(0.3); return false; }
     if (c.valve) { c.open = !c.open; this.ctx.sfx.snap(); }
-    else if (c.mask === 15) { this.ctx.sfx.boing(); this.spin[i] = 1; return true; }
-    else { c.mask = rot(c.mask); this.ctx.sfx.click(); this.ctx.sfx.tap(); }
+    else if (c.mask === 15) { this.ctx.sfx.click(); this.spin[i] = 1; return true; }
+    else { c.mask = rot(c.mask); this.ctx.sfx.click(); }
     this.spin[i] = 1; this.f = flow(this.b);
     if (this.f.mixed) { this.ctx.sfx.nope(); if (!this.warned) { this.warned = true; this.ctx.say('Oh, das mischt sich! Jeder Saft braucht sein eigenes Rohr.'); } }
     return true;

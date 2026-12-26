@@ -20,7 +20,7 @@ const solar = (g: G, x: number, y: number, w: number, h: number, nx: number, ny:
 const dish = (g: G, x: number, y: number, r: number, a: number) => at(g, x, y, () => { rod(g, [0, 8, 0, -r * 0.72], C.metal, 6); circle(g, 0, -r * 0.76, 9, C.red, 4); g.beginPath(); g.moveTo(-r, -r * 0.35); g.quadraticCurveTo(0, r * 0.95, r, -r * 0.35); g.quadraticCurveTo(0, -r * 0.05, -r, -r * 0.35); g.closePath(); ink(g, C.cream); hl(g, [-r * 0.6, r * 0.05, -r * 0.2, r * 0.25]); }, a);
 
 export const T3A: Model[] = [
-  { name: 'den Satelliten', sc: 'space', go: [60, 0], mv: (t) => [osc(t, 1.3, 14), osc(t, 1.8, 12), osc(t, 1.1, 0.07)], snd: 'popS', front: (g, t) => { at(g, 495, 250, () => wave(g, 0, 0, t, 1, 3, C.glow), -2.35); }, decoys: [Q.banane], parts: shift([
+  { name: 'den Satelliten', sc: 'space', go: [60, 0], mv: (t) => [osc(t, 1.3, 14), osc(t, 1.8, 12), osc(t, 1.1, 0.07)], snd: 'beeps', front: (g, t) => { at(g, 495, 250, () => wave(g, 0, 0, t, 1, 3, C.glow), -2.35); }, decoys: [Q.banane], parts: shift([
     ...[-1, 1].map((d) => P('Das Solarmodul', (g, t) => { const x = d < 0 ? 120 : 760; rod(g, d < 0 ? [440, 340, 510, 340] : [690, 340, 760, 340], C.metal, 10); solar(g, x, 270, 320, 140, 5, 2, t); }, { k: `p${d}` })),
     P('Die Düse', (g, t) => { if (t && t % 0.8 < 0.35) flame(g, 600, 505, 40, 70, t); rp(g, [578, 435, 4, 622, 435, 4, 622, 465, 4, 645, 508, 8, 555, 508, 8, 578, 465, 4], C.metalD); hl(g, [588, 470, 576, 496]); }),
     P('Die Schüssel', (g) => dish(g, 530, 225, 66, -0.6)),
@@ -29,7 +29,7 @@ export const T3A: Model[] = [
     P('Die Kamera', (g, t) => { bx(g, 555, 300, 90, 80, 14, C.metal); port(g, 600, 340, 31, t && t % 1 < 0.15 ? C.glow : C.sky, C.dark); circle(g, 634, 311, 5, C.red, 3); })], 0, 55) },
 
 
-  { name: 'die Raumstation', sc: 'space', go: [80, 0], mv: (t) => [osc(t, 1, 16), osc(t, 1.5, 12), osc(t, 0.9, 0.05)], snd: 'popS', decoys: [Q.ente], parts: [
+  { name: 'die Raumstation', sc: 'space', go: [80, 0], mv: (t) => [osc(t, 1, 16), osc(t, 1.5, 12), osc(t, 0.9, 0.05)], snd: 'beeps', decoys: [Q.ente], parts: [
     ...[-1, 1].map((d) => P('Der Solarflügel', (g, t) => { const x = 600 + d * 330; rod(g, [600 + d * 150, 345, x, 345], C.metal, 9); solar(g, x - 62, 165, 124, 155, 2, 3, t); solar(g, x - 62, 372, 124, 155, 2, 3, t); rod(g, [x, 160, x, 532], C.metal, 7); }, { k: 'p' })),
     P('Das Labor', (g) => { rp(g, [562, 335, 6, 562, 190, 30, 598, 158, 14, 640, 158, 14, 676, 190, 30, 676, 335, 6], C.red); line(g, [566, 215, 672, 215], C.redD, 5); port(g, 619, 262, 28); hl(g, [577, 222, 577, 310]); }),
     P('Die Raumkapsel', (g, t) => { if (t && t % 1 < 0.3) flame(g, 610, 568, 30, 34, t); rp(g, [582, 385, 6, 640, 385, 6, 640, 420, 4, 672, 505, 16, 662, 560, 12, 560, 560, 12, 550, 505, 16, 582, 420, 4], C.cream); poly(g, [553, 518, 669, 518, 664, 540, 558, 540], C.orange, 4); port(g, 611, 472, 22); }),
@@ -39,7 +39,7 @@ export const T3A: Model[] = [
     P('Der Greifarm', (g) => { rod(g, [735, 300, 770, 220, 850, 245], C.orange, 11); circle(g, 735, 300, 13, C.cream, 4); circle(g, 770, 220, 12, C.cream, 4); for (const d of [-1, 1]) rod(g, [854, 246, 875, 250 + d * 18, 892, 254 + d * 8], C.metalD, 6); }, { mv: (t) => [0, 0, osc(t, 2.2, 0.22)], pv: [735, 300] }),
     P('Die Schüssel', (g) => { dish(g, 470, 272, 48, -0.5); }, { mv: (t) => [0, 0, osc(t, 1.8, 0.35)], pv: [470, 290] })] },
 
-  { name: 'das Windkraftwerk', sc: 'grass', go: [40, 0], snd: 'whoosh', decoys: [Q.loeffel], front: (g, t) => { flow(g, [770, 330, 770, 330, 770, 555, 940, 555, 940, 520], t, C.glow, 7); }, parts: [
+  { name: 'das Windkraftwerk', sc: 'grass', go: [40, 0], snd: 'wind', decoys: [Q.loeffel], front: (g, t) => { flow(g, [770, 330, 770, 330, 770, 555, 940, 555, 940, 520], t, C.glow, 7); }, parts: [
     P('Das Fundament', (g) => { bx(g, 684, 544, 174, 32, 8, C.metalD); bolts(g, 706, 560, 836, 560); }),
     P('Der Turm', (g) => { rp(g, [736, 330, 5, 806, 330, 5, 830, 552, 6, 712, 552, 6], C.cream, 6); sh(g, [790, 335, 804, 335, 825, 547, 800, 547]); poly(g, [728, 412, 815, 412, 818, 440, 725, 440], C.red, 4); }),
     P('Die Gondel', (g) => { rp(g, [500, 212, 30, 900, 212, 44, 930, 275, 30, 900, 338, 30, 500, 338, 30], C.metal, 6); rp(g, [535, 232, 14, 880, 232, 24, 895, 275, 14, 880, 320, 14, 535, 320, 14], C.dark, 4.5); hl(g, [530, 222, 880, 222], 5); }),
@@ -60,7 +60,7 @@ export const T3A: Model[] = [
     P('Der Sucher', (g) => at(g, 600, 300, () => { rod(g, [-60, -48, -60, -66], C.metalD, 8); rod(g, [10, -48, 10, -66], C.metalD, 8); bx(g, -90, -92, 128, 30, 10, C.green); bx(g, 34, -98, 20, 42, 6, C.yellow); }, -0.35)),
     P('Das Gelenk', (g) => { bx(g, 566, 322, 68, 70, 14, C.metalD); circle(g, 600, 348, 21, C.yellow); bolts(g, 600, 348); })] },
 
-  { name: 'die Kaffeemühle', sc: 'table', snd: 'click', decoys: [Q.socke], front: (g, t) => { for (let i = 0; i < 7; i++) { const a = (t * 1.1 + i / 7) % 1; el(g, 575 + ((i * 23) % 52), 262 + a * 80, 9, 6, C.woodD, 3, i + t * 3); el(g, 565 + ((i * 31) % 72), 420 + a * 70, 5, 4, C.woodD, 0); } }, parts: [
+  { name: 'die Kaffeemühle', sc: 'table', snd: 'saw', decoys: [Q.socke], front: (g, t) => { for (let i = 0; i < 7; i++) { const a = (t * 1.1 + i / 7) % 1; el(g, 575 + ((i * 23) % 52), 262 + a * 80, 9, 6, C.woodD, 3, i + t * 3); el(g, 565 + ((i * 31) % 72), 420 + a * 70, 5, 4, C.woodD, 0); } }, parts: [
     P('Der Boden', (g) => { bx(g, 400, 532, 400, 34, 10, C.woodD); }),
     P('Das Gehäuse', (g) => { rp(g, [440, 330, 14, 760, 330, 14, 778, 538, 8, 422, 538, 8], C.wood, 6); box(g, 508, 350, 184, 118, 12, C.dark); hl(g, [460, 342, 740, 342]); }),
     P('Der Trichter', (g) => { rp(g, [485, 235, 8, 715, 235, 8, 640, 332, 10, 560, 332, 10], C.metal, 6); el(g, 600, 237, 114, 19, C.metalD); hl(g, [512, 268, 556, 318]); }),
@@ -71,7 +71,7 @@ export const T3A: Model[] = [
     P('Die Kurbel', (g, t) => { const c = t ? Math.cos(t * 6) : 1; rod(g, [600, 184, 600 + 150 * c, 178], C.metal, 11); circle(g, 600, 186, 14, C.yellow); at(g, 600 + 150 * c, 178, () => { rod(g, [0, 0, 0, -18], C.metal, 7); circle(g, 0, -28, 17, C.red); }); }, { after: [4] }),
     P('Die Tasse', (g, t) => { if (t) steam(g, 885, 455, t, 10, 110, 0.8); circle(g, 940, 512, 22, null, 17); circle(g, 940, 512, 22, null, 7, C.blue); rp(g, [830, 465, 6, 940, 465, 6, 928, 556, 24, 842, 556, 24], C.blue); el(g, 885, 466, 54, 11, C.cream); if (t) el(g, 885, 466, 42, 6, C.woodD, 0); star(g, 885, 514, 20, C.yellow, 4); bx(g, 815, 554, 140, 14, 7, C.cream); })] },
 
-  { name: 'den Drucker', sc: 'table', snd: 'click', decoys: [Q.blume], parts: [
+  { name: 'den Drucker', sc: 'table', snd: 'motor', decoys: [Q.blume], parts: [
     P('Das Papier', (g) => { rp(g, [480, 150, 4, 715, 150, 4, 725, 320, 4, 470, 320, 4], C.white); rp(g, [495, 140, 4, 705, 140, 4, 712, 300, 4, 488, 300, 4], C.white, 4); line(g, [530, 180, 670, 180], C.metal, 5); }, { mv: (t) => [0, 26 * to(t, 2), 0] }),
     P('Das Gehäuse', (g) => { rp(g, [326, 318, 6, 874, 318, 6, 893, 512, 6, 307, 512, 6], C.metal, 6); box(g, 400, 328, 400, 122, 14, C.dark); box(g, 420, 474, 360, 26, 8, C.ink, 0); }),
     P('Der Deckel', (g) => { rp(g, [340, 288, 24, 860, 288, 24, 880, 328, 8, 320, 328, 8], C.blue, 6); hl(g, [370, 301, 830, 301]); }),
@@ -83,7 +83,7 @@ export const T3A: Model[] = [
     P('Die Tasten', (g, t) => { bx(g, 808, 335, 58, 104, 10, C.cream); circle(g, 837, 358, 11, t ? C.green : C.metal, 4); box(g, 822, 380, 30, 16, 5, C.yellow, 4); box(g, 822, 406, 30, 16, 5, C.red, 4); }),
     P('Das Bild', (g, t) => { const k = t ? 0.05 + 0.95 * to(t % 3.2, 1.3) : 1; at(g, 600, 484, () => { poly(g, [-145, 0, 145, 0, 175, 108, -175, 108], C.white); poly(g, [-126, 14, 126, 14, 146, 94, -146, 94], C.sky, 0); poly(g, [-130, 66, 0, 40, 142, 78, 146, 94, -146, 94], C.green, 0); circle(g, 86, 34, 13, C.yellow, 0); bx(g, -52, 52, 70, 22, 6, C.red, 3.5); bx(g, -38, 36, 40, 20, 6, C.red, 3.5); circle(g, -36, 76, 9, C.dark, 3); circle(g, 4, 76, 9, C.dark, 3); }, 0, 1, k); }, { after: [3] })] },
 
-  { name: 'das Mondauto', sc: 'moon', go: [170, 0], mv: (t) => [0, -Math.abs(Math.sin(t * 3.4)) * 16, osc(t, 3.4, 0.025)], snd: 'boing', decoys: [Q.rad], parts: [
+  { name: 'das Mondauto', sc: 'moon', go: [170, 0], mv: (t) => [0, -Math.abs(Math.sin(t * 3.4)) * 16, osc(t, 3.4, 0.025)], snd: 'motor', decoys: [Q.rad], parts: [
     P('Die Schüssel', (g) => { rod(g, [860, 400, 860, 250], C.metal, 9); dish(g, 860, 225, 74, 0.45); }, { mv: (t) => [0, 0, osc(t, 2, 0.14)], pv: [860, 400] }),
     P('Der Sauerstofftank', (g) => { rp(g, [458, 292, 16, 508, 292, 10, 520, 408, 10, 458, 420, 12], C.orange); line(g, [466, 332, 508, 332], C.ink, 5); hl(g, [472, 306, 492, 306]); }),
     P('Die Astronautin', (g, t) => { rp(g, [520, 300, 30, 590, 300, 24, 600, 385, 14, 665, 392, 16, 672, 440, 10, 520, 430, 20], C.white); rod(g, [575, 325, 640, 355], C.white, 20); circle(g, 556, 250, 54, C.white, 6); el(g, 572, 252, 36, 34, C.blueD); face(g, 576, 250, 12, t); g.beginPath(); g.arc(566, 248, 24, 3.4, 4.4); ink(g, null, 5, 'rgba(255,255,255,.8)'); }),

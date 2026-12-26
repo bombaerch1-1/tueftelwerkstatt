@@ -1,0 +1,23 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tüftelwerkstatt – Geräusche anhören</title>
+<style>:root{color-scheme:light}body{font:16px/1.45 ui-rounded,system-ui,sans-serif;background:#f8e8c8;color:#1d3a45;margin:0;padding:20px 16px 110px}main{max-width:900px;margin:auto}h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 8px}p{margin:4px 0}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.c{display:flex;background:#fff6e0;border:3px solid #1d3a45;border-radius:14px;overflow:hidden}.c button{font:inherit;color:inherit;border:0;background:none;min-height:52px;cursor:pointer}
+.p{flex:1;text-align:left;padding:8px 12px}.c .x{width:56px;border-left:3px solid #1d3a45;font-size:14px}.on .p{background:#8fd6bb}.bad .x{background:#e0523a;color:#fff}button:focus-visible{outline:3px solid #3d8fd1;outline-offset:-3px}
+footer{position:fixed;inset:auto 0 0 0;background:#1d3a45;color:#fff6e0;padding:12px 16px}footer div{max-width:900px;margin:auto;user-select:text}</style></head>
+<body><main><h1>Geräusche anhören</h1><p>Antippen spielt ab. Dauerklänge laufen, bis du sie noch einmal antippst. „Mag ich nicht“ merkt sich die Nummer unten.</p><div id="l"></div></main><footer><div id="o">Noch nichts markiert.</div></footer>
+<script type="module">
+import { sfx } from '/src/core/sfx.ts';
+const G = {
+  'Wasser': [['Fließendes Wasser', 'water', 1], ['Eimer füllt sich (Ton steigt)', 'fill', 1], ['Platschen, klein', () => sfx.splash(0.2)], ['Platschen, groß', () => sfx.splash(1)], ['Tropfen', 'drip'], ['Gluckern', 'glug'], ['Feuer löschen', 'hiss']],
+  'Antriebe und Dauerklänge': [['Elektromotor', 'motor', 1], ['Verbrennungsmotor', 'engine', 1], ['Dampfmaschine', 'steam', 1], ['Wind', 'wind', 1], ['Lagerfeuer', 'fire', 1]],
+  'Aufprall': [['Holz', () => sfx.bump(1, 'wood')], ['Domino', () => sfx.bump(1, 'domino')], ['Metall', () => sfx.bump(1, 'metal')], ['Gummi', () => sfx.bump(1, 'rubber')], ['Trampolin', 'boing'], ['Ballon platzt', 'burst'], ['Kanone', 'cannon'], ['Rakete', 'rocket']],
+  'Geräte und Figuren': [['Schalter', 'click'], ['Strom an', 'power'], ['Glocke', 'bell'], ['Wecker', 'alarm'], ['Uhrwerk', 'tick'], ['Hupe', 'horn'], ['Tatütata', 'siren'], ['Dampfpfeife', 'whistle'], ['Radio-Melodie', 'tune'], ['Roboter', 'beeps'], ['Bohrmaschine', 'drill'], ['Säge', 'saw'], ['Bürste', 'brush'], ['Katze', 'meow'], ['Quietsche-Ente', 'quack']],
+  'Bedienung': [['Antippen', 'tap'], ['Teil nehmen', 'pick'], ['Teil rastet ein', 'snap'], ['Passt nicht', 'nope'], ['Gut gemacht', 'good'], ['Level geschafft', 'win'], ['Plopp', 'popS'], ['Wusch', 'whoosh'], ['Tonleiter', () => [0, 1, 2, 3, 4, 5].forEach((i) => setTimeout(() => sfx.note(i), i * 160))]],
+};
+let n = 0, run = null, t0 = 0; const bad = new Set(), L = document.getElementById('l'), O = document.getElementById('o');
+setInterval(() => { if (!run) return; if (run.k === 'fill') { const u = Math.min(1, (performance.now() - t0) / 5000); sfx.water(0.9, 0.9 + u * 0.32); if (u === 1) stop(); } else sfx[run.k](1); }, 80);
+const stop = () => { if (run) run.c.classList.remove('on'); run = null; };
+for (const [h, l] of Object.entries(G)) { const H = document.createElement('h2'); H.textContent = h; const D = document.createElement('div'); D.className = 'g'; L.append(H, D);
+  for (const [name, k, loop] of l) { const i = ++n, c = document.createElement('div'); c.className = 'c'; const p = document.createElement('button'), x = document.createElement('button'); p.className = 'p'; x.className = 'x'; p.textContent = `${i}. ${name}`; x.textContent = 'Mag ich nicht'; x.style.width = '84px'; x.setAttribute('aria-pressed', 'false'); c.append(p, x); D.append(c);
+    p.onclick = () => { sfx.unlock(); const was = run?.c === c; stop(); if (loop) { if (!was) { run = { k, c }; t0 = performance.now(); c.classList.add('on'); } return; } setTimeout(() => (typeof k === 'string' ? sfx[k]() : k()), 60); };
+    x.onclick = () => { bad.has(i) ? bad.delete(i) : bad.add(i); c.classList.toggle('bad', bad.has(i)); x.setAttribute('aria-pressed', String(bad.has(i))); O.textContent = bad.size ? 'Mag ich nicht: ' + [...bad].sort((a, b) => a - b).join(', ') : 'Noch nichts markiert.'; }; } }
+</script></body></html>

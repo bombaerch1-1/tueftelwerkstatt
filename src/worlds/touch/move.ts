@@ -273,9 +273,9 @@ export const saw: Make = (ctx, n, tier) => {
     move(p) {
       const a = items[held]; if (!a || a.got >= need) return;
       const x = clamp(p.x, 330, 870), dx = x - a.x; a.x = x; a.got += Math.abs(dx); acc += Math.abs(dx);
-      if (Math.sign(dx) && Math.sign(dx) !== dirn) { dirn = Math.sign(dx); ctx.sfx.whoosh(); }
-      if (acc > 90) { acc = 0; ctx.sfx.bump(0.3); ctx.fx.drops(720, a.y - 30 + (a.got / need) * 60, 4, C.wood); }
-      if (a.got >= need) { ctx.sfx.good(); ctx.sfx.boing(); ctx.fx.puff(720, a.y, 12); }
+      if (Math.sign(dx) && Math.sign(dx) !== dirn) { dirn = Math.sign(dx); ctx.sfx.saw(); }
+      if (acc > 90) { acc = 0; ctx.fx.drops(720, a.y - 30 + (a.got / need) * 60, 4, C.wood); }
+      if (a.got >= need) { ctx.sfx.good(); ctx.sfx.bump(1); ctx.fx.puff(720, a.y, 12); }
     },
     up() { held = -1; },
     hint() {

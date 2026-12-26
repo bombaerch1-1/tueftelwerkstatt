@@ -57,7 +57,7 @@ class Power implements Puzzle {
     this.I = this.compute();
   }
   private pos(q: Piece): Pt { return q.slot ? q.slot.pos : q.home; }
-  private react(q: Piece) { this.wob = { p: q, t: 0 }; if (q.kind === 'duck') this.ctx.sfx.boing(); }
+  private react(q: Piece) { this.wob = { p: q, t: 0 }; if (q.kind === 'duck') this.ctx.sfx.quack(); }
   private slots() { return this.board.edges.map((e) => e.part).filter((p): p is Part => !!p && p.need !== undefined); }
   private occupant(s: Part) { return this.pieces.find((q) => q.slot === s) ?? null; }
   private fits(k: Kind, s: Part) { return s.need === 'link' ? isLink(k) : s.need === k; }
@@ -93,7 +93,7 @@ class Power implements Puzzle {
     this.I = this.compute();
     for (const q of this.pieces) if (q.pop) { q.pop += dt; if (q.pop > 0.4) q.pop = 0; }
     if (this.wob) { this.wob.t += dt; if (this.wob.t > 0.6) this.wob = null; }
-    let motor = false, ring = false;
+    let motor = false, ring = false, siren = false;
     this.board.edges.forEach((e, i) => {
       const p = e.part; if (!p || p.type === 'battery' || p.type === 'sel') return;
       const k = this.kindOf(p); if (!k || !isDevice(k)) return;
@@ -101,10 +101,10 @@ class Power implements Puzzle {
       if (on && !this.wasOn.has(p)) { this.wasOn.add(p); this.ctx.sfx.power(); this.ctx.fx.sparks(p.pos.x, p.pos.y, 12); }
       if (!on) this.wasOn.delete(p);
       if (on && (k === 'fan' || k === 'carousel')) motor = true;
-      if (on && (k === 'bell' || k === 'siren')) ring = true;
+      if (on && k === 'bell') ring = true; if (on && k === 'siren') siren = true; if (on && k === 'radio') this.ctx.sfx.tune();
     });
     this.hum += dt;
-    if (dt && this.hum > 0.19) { this.hum = 0; if (motor) this.ctx.sfx.motor(); if (ring && Math.floor(this.t / 0.6) !== Math.floor((this.t - 0.2) / 0.6)) this.ctx.sfx.bell(); }
+    if (dt && this.hum > 0.19) { this.hum = 0; if (motor) this.ctx.sfx.motor(); if (siren) this.ctx.sfx.siren(); if (ring && Math.floor(this.t / 0.6) !== Math.floor((this.t - 0.2) / 0.6)) this.ctx.sfx.bell(); }
     if (!this.done && this.solved()) { this.done = 0.001; this.drag.selected = null; this.drag.item = null; this.ctx.sfx.good(); }
     if (this.done && dt) { this.done += dt; if (this.done > 0.9 && !this.sent) { this.sent = true; this.ctx.win(); } }
   }

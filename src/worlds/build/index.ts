@@ -9,6 +9,8 @@ import { T2 } from './tier2';
 import { T3 } from './tier3';
 
 const MODELS: Model[][] = [T1, T2, T3];
+/** Dauerklänge laufen mit, alles andere spielt einmal. */
+const LASTING = new Set<string>(['water', 'wind', 'motor', 'engine', 'steam', 'fire']);
 export const modelOf = (l: LevelInfo) => MODELS[l.tier - 1][l.n - 1];
 /** So viele Teile liegen gleichzeitig in der Ablage (je Stufe). */
 const SLOTS = [6, 8, 9];
@@ -78,7 +80,7 @@ class Build implements Puzzle {
       if (!held) { c.x = lerp(c.x, c.home.x, k * 0.7); c.y = lerp(c.y, c.home.y, k * 0.7); }
     }
     if (this.live) {
-      this.live += dt; this.sndT -= dt; if (this.m.snd && this.sndT <= 0 && this.live > 0.25 && !this.won) { this.sndT = 0.45; this.ctx.sfx[this.m.snd](); }
+      this.live += dt; this.sndT -= dt; if (this.m.snd && this.sndT <= 0 && this.live > 0.25 && !this.won) { this.sndT = LASTING.has(this.m.snd) ? 0.1 : 9; this.ctx.sfx[this.m.snd](); }
       if (this.live > 1.55 && !this.won) { this.won = true; this.ctx.win(); }
     }
   }

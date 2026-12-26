@@ -41,7 +41,7 @@ export const wipe: Make = (ctx, n, tier, r) => {
   const rub = (a: Pt, b: Pt) => {
     let hit = 0;
     for (const c of cells) if (!c.done && segDist(c, a, b) < RAD) { c.done = true; hit++; }
-    if (hit) { snd += hit; if (snd > 5) { snd = 0; ctx.sfx.splash(); ctx.fx.drops(b.x, b.y, 3, C.waterL); } }
+    if (hit) { snd += hit; if (snd > 5) { snd = 0; ctx.sfx.brush(); ctx.sfx.drip(); ctx.fx.drops(b.x, b.y, 3, C.waterL); } }
     if (!finished() && ratio() >= 0.93) { cleared = 1; for (const c of cells) c.done = true; ctx.sfx.good(); ctx.fx.sparks(cx, cy, 24, C.white); }
   };
   return {
@@ -94,7 +94,7 @@ export const paint: Make = (ctx, n, tier) => {
   const potY = (i: number) => 250 + i * 190;
   const spray = (a: Pt, b: Pt) => {
     for (const c of cells) if (!c.done && want[c.zone] === color && segDist(c, a, b) < RAD) c.done = true;
-    snd += dist(a, b) + 6; if (snd > 70) { snd = 0; ctx.sfx.whoosh(); if (color >= 0) ctx.fx.puff(b.x, b.y, 2, COLS[color]); else ctx.sfx.nope(); }
+    snd += dist(a, b) + 6; if (snd > 70) { snd = 0; ctx.sfx.brush(); if (color >= 0) ctx.fx.puff(b.x, b.y, 2, COLS[color]); else ctx.sfx.nope(); }
     parts.forEach((_, i) => {
       if (full[i]) return; const z = cells.filter((c) => c.zone === i);
       if (z.filter((c) => c.done).length / z.length >= 0.92) { full[i] = true; for (const c of z) c.done = true; ctx.sfx.good(); ctx.fx.sparks(parts[i].x + parts[i].w / 2, parts[i].y + parts[i].h / 2, 18); }
@@ -104,7 +104,7 @@ export const paint: Make = (ctx, n, tier) => {
     update(dt) { t += dt; },
     done,
     down(p) {
-      for (const i of pots) if (Math.abs(p.x - 140) < 85 && Math.abs(p.y - potY(i)) < 90) { color = i; ctx.sfx.pick(); ctx.sfx.splash(); ctx.fx.drops(140, potY(i) - 40, 8, COLS[i]); return true; }
+      for (const i of pots) if (Math.abs(p.x - 140) < 85 && Math.abs(p.y - potY(i)) < 90) { color = i; ctx.sfx.glug(); ctx.fx.drops(140, potY(i) - 40, 8, COLS[i]); return true; }
       if (done() || p.x < 300 || p.x > 900) return false;
       held = true; last = finger = p; spray(p, p); return true;
     },

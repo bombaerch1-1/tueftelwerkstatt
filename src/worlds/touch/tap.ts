@@ -179,9 +179,9 @@ function fill(ctx: Parameters<Make>[0], n: number, tier: number, water: boolean)
       items.forEach((a, i) => {
         if (held === i && !a.ok && !a.drain) {
           a.v = Math.min(1.05, a.v + dt * 0.4);
-          if (water) { ctx.sfx.splash(); ctx.fx.drops(a.x + (Math.sin(t * 30) * 20), 530 - a.v * 250, 1); } else ctx.sfx.motor();
+          if (water) { ctx.sfx.water(1, 0.85 + a.v * 0.45); ctx.fx.drops(a.x + (Math.sin(t * 30) * 20), 530 - a.v * 250, 1); } else ctx.sfx.motor(1, 0.8 + a.v * 0.7);
           if (!marked && a.v >= 1) { a.ok = true; ctx.sfx.good(); ctx.fx.sparks(a.x, 360, 16); }
-          if (marked && a.v >= 1.05) { a.drain = true; ctx.sfx.whoosh(); }
+          if (marked && a.v >= 1.05) { a.drain = true; ctx.sfx.glug(); }
         }
         if (a.drain) { a.v -= dt * 0.8; ctx.fx.puff(a.x + 100, 350, 1); if (a.v <= 0) { a.v = 0; a.drain = false; } }
       });

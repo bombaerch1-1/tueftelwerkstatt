@@ -9,7 +9,7 @@ const bump = (t: number) => [0, -Math.abs(Math.sin(t * 9)) * 5];
 const sail = (g: G) => { rod(g, [0, 0, 0, -150], C.wood, 9); poly(g, [8, -48, 8, -150, 50, -150, 50, -48], C.cream, 5); for (let i = 1; i < 4; i++) line(g, [8, -48 - i * 26, 50, -48 - i * 26], C.woodD, 4); line(g, [29, -48, 29, -150], C.woodD, 4); };
 
 export const T1: Model[] = [
-  { name: 'das Auto', sc: 'road', go: [420, 0], mv: bump, snd: 'motor', parts: [
+  { name: 'das Auto', sc: 'road', go: [420, 0], mv: bump, snd: 'engine', parts: [
     P('Die Karosserie', (g, t) => {
       if (t) steam(g, 270, 505, t, -120, 40, 0.6);
       bx(g, 268, 482, 40, 22, 8, C.metal); bx(g, 892, 482, 44, 22, 8, C.metal);
@@ -47,7 +47,7 @@ export const T1: Model[] = [
     P('Die Glühbirne', (g, t) => at(g, 640, 215, () => { bx(g, -14, 30, 28, 34, 6, C.metalD); circle(g, 0, 90, 32, t ? C.glow : C.cream); hl(g, [-14, 86, -8, 74]); }, -0.5), { on: 2 }),
     P('Der Schirm', (g, t) => { if (t) beam(g, [655, 330, 772, 268, 1010, 560, 600, 560], t % 1.2 < 0.12 ? 0.1 : 0.6); at(g, 640, 215, () => { g.beginPath(); g.moveTo(-30, -20); g.quadraticCurveTo(-36, 30, -82, 82); g.lineTo(82, 82); g.quadraticCurveTo(36, 30, 30, -20); g.closePath(); ink(g, C.red); bx(g, -26, -44, 52, 28, 8, C.metal); hl(g, [-32, 30, -56, 66]); bx(g, -88, 74, 176, 16, 8, C.redD); }, -0.5); }, { on: 2 })] },
 
-  { name: 'den Regenschirm', sc: 'sky', snd: 'splash', mv: (t) => [0, osc(t, 5, 7), osc(t, 2.5, 0.06)],
+  { name: 'den Regenschirm', sc: 'sky', snd: 'drip', mv: (t) => [0, osc(t, 5, 7), osc(t, 2.5, 0.06)],
     back: (g, t) => { for (let i = 0; i < 40; i++) { const x = 60 + ((i * 173) % 1080), y = 110 + ((i * 89 + t * 620) % 500); if (Math.abs(x - 600) < 225 && y > 250) continue; line(g, [x, y, x - 5, y + 20], C.blue, 6); } },
     parts: [
     P('Der Stock', (g) => { rod(g, [600, 165, 600, 500], C.wood, 13); }),
@@ -62,14 +62,14 @@ export const T1: Model[] = [
       }),
     P('Die Spitze', (g) => { rod(g, [600, 176, 600, 142], C.metal, 12); circle(g, 600, 180, 20, C.red); })] },
 
-  { name: 'die Windmühle', sc: 'grass', go: [40, 0], snd: 'whoosh', parts: [
+  { name: 'die Windmühle', sc: 'grass', go: [40, 0], snd: 'wind', parts: [
     P('Der Turm', (g) => { rp(g, [530, 270, 6, 670, 270, 6, 710, 562, 10, 490, 562, 10], C.cream); sh(g, [650, 275, 668, 275, 706, 556, 670, 556]); for (const [x, y] of [[540, 450], [652, 440], [548, 345], [640, 350], [522, 520], [662, 520]]) line(g, [x, y, x + 18, y], C.wood, 6); }),
     P('Die Tür', (g) => { g.beginPath(); g.moveTo(563, 560); g.lineTo(563, 500); g.arc(600, 500, 37, Math.PI, 0); g.lineTo(637, 560); g.closePath(); ink(g, C.wood); line(g, [600, 470, 600, 554], C.woodD, 5); circle(g, 622, 520, 5, C.ink, 0); }),
     P('Das Fenster', (g) => { wr(g, 570, 376, 60, 60, 12); line(g, [600, 380, 600, 432], C.ink, 4); line(g, [574, 406, 626, 406], C.ink, 4); }),
     P('Das Dach', (g) => { g.beginPath(); g.moveTo(512, 278); g.quadraticCurveTo(530, 172, 600, 165); g.quadraticCurveTo(670, 172, 688, 278); g.closePath(); ink(g, C.red); hl(g, [542, 250, 560, 205]); line(g, [517, 262, 683, 262], C.redD, 6); }),
     P('Die Flügel', (g) => { for (let i = 0; i < 4; i++) at(g, 600, 290, () => sail(g), i * Math.PI / 2 + 0.5); circle(g, 600, 290, 21, C.yellow); bolts(g, 600, 290); }, { mv: spin(2.6), pv: [600, 290] })] },
 
-  { name: 'den Wecker', sc: 'table', snd: 'bell', mv: (t) => [osc(t, 46, 5), -Math.abs(Math.sin(t * 7)) * 16, osc(t, 39, 0.04)], front: (g, t) => { for (const d of [-1, 1]) spark(g, 600 + d * 190, 200, t, d); }, parts: [
+  { name: 'den Wecker', sc: 'table', snd: 'alarm', mv: (t) => [osc(t, 46, 5), -Math.abs(Math.sin(t * 7)) * 16, osc(t, 39, 0.04)], front: (g, t) => { for (const d of [-1, 1]) spark(g, 600 + d * 190, 200, t, d); }, parts: [
     P('Die Füße', (g) => { for (const d of [-1, 1]) { rod(g, [600 + d * 80, 480, 600 + d * 130, 550], C.metal, 18); circle(g, 600 + d * 130, 552, 13, C.red); } }),
     P('Die linke Glocke', (g) => at(g, 600 + -1 * 78, 205, () => { line(g, [0, 0, 0, 40], C.ink, 14); g.beginPath(); g.arc(0, 8, 58, Math.PI, 0); g.closePath(); ink(g, C.yellow); hl(g, [-34, -8, -20, -28]); circle(g, 0, -54, 9, C.red, 4); }, -0.5)),
     P('Die rechte Glocke', (g) => at(g, 600 + 1 * 78, 205, () => { line(g, [0, 0, 0, 40], C.ink, 14); g.beginPath(); g.arc(0, 8, 58, Math.PI, 0); g.closePath(); ink(g, C.yellow); hl(g, [-34, -8, -20, -28]); circle(g, 0, -54, 9, C.red, 4); }, 0.5)),
@@ -78,7 +78,7 @@ export const T1: Model[] = [
     P('Das Zifferblatt', (g) => { circle(g, 600, 385, 124, C.cream); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r = i % 3 ? 104 : 96; line(g, [600 + Math.cos(a) * r, 385 + Math.sin(a) * r, 600 + Math.cos(a) * 111, 385 + Math.sin(a) * 111], i % 3 ? C.metalD : C.ink, i % 3 ? 6 : 10); } }),
     P('Die Zeiger', (g, t) => { at(g, 600, 385, () => { rod(g, [0, 0, 50, -34], C.blue, 11); }, t * 0.5); at(g, 600, 385, () => { rod(g, [0, 10, -22, -82], C.blue, 9); }, t * 6); circle(g, 600, 385, 13, C.yellow); }, { pv: [600, 385] })] },
 
-  { name: 'das Segelboot', sc: 'water', go: [160, 0], mv: (t) => [0, osc(t, 2.6, 8), osc(t, 2, 0.06)], front: (g, t) => { for (let i = 0; i < 4; i++) { const a = (t + i / 4) % 1; el(g, 300 - a * 120 + i * 12, 540, 34 * (1 - a) + 4, 8, 'rgba(255,255,255,.6)', 0); } }, snd: 'splash', parts: [
+  { name: 'das Segelboot', sc: 'water', go: [160, 0], mv: (t) => [0, osc(t, 2.6, 8), osc(t, 2, 0.06)], front: (g, t) => { for (let i = 0; i < 4; i++) { const a = (t + i / 4) % 1; el(g, 300 - a * 120 + i * 12, 540, 34 * (1 - a) + 4, 8, 'rgba(255,255,255,.6)', 0); } }, snd: 'wind', parts: [
     P('Der Mast', (g) => { rod(g, [600, 160, 600, 450], C.wood, 13); }),
     P('Die Flagge', (g) => { poly(g, [604, 146, 690, 172, 604, 198], C.blue); star(g, 630, 172, 11, C.yellow, 2.5); }, { mv: (t) => [0, 0, osc(t, 7, 0.1)], pv: [604, 172] }),
     P('Das große Segel', (g) => { g.beginPath(); g.moveTo(622, 200); g.quadraticCurveTo(800, 270, 822, 420); g.lineTo(622, 420); g.closePath(); ink(g, C.yellow); line(g, [628, 290, 766, 290], C.yellowD, 6); line(g, [628, 355, 804, 355], C.yellowD, 6); star(g, 685, 325, 26, C.red, 4); hl(g, [636, 225, 636, 405]); }, { mv: (t) => [0, 0, osc(t, 3, 0.04)], pv: [610, 420] }),
@@ -100,7 +100,7 @@ export const T1: Model[] = [
     P('Das Schild', (g) => { bx(g, 722, 258, 60, 60, 14, C.yellow); star(g, 752, 289, 18, C.red, 3.5); }),
     P('Das Rad', (g, t) => wh(g, 395, 510, 50, t * 8, C.orange), { k: 'w' }), P('Das Rad', (g, t) => wh(g, 808, 510, 50, t * 8, C.orange), { k: 'w' })] },
 
-  { name: 'den Traktor', sc: 'grass', go: [190, 0], mv: (t) => [osc(t, 30, 1.5), -Math.abs(Math.sin(t * 8)) * 7], snd: 'motor', parts: [
+  { name: 'den Traktor', sc: 'grass', go: [190, 0], mv: (t) => [osc(t, 30, 1.5), -Math.abs(Math.sin(t * 8)) * 7], snd: 'engine', parts: [
     P('Der Auspuff', (g, t) => { if (t) steam(g, 760, 200, t, -90, 80, 1, '131,153,165'); rod(g, [760, 340, 760, 235], C.metalD, 18); rp(g, [746, 238, 3, 746, 212, 3, 778, 200, 3, 778, 238, 3], C.metal); }),
     P('Das Fenster', (g) => { wr(g, 432, 206, 196, 144, 10); rod(g, [600, 336, 570, 290], C.ink, 3); circle(g, 566, 284, 22, null, 7); }),
     P('Das Dach', (g) => { for (const x of [420, 640]) rod(g, [x, 200, x, 345], C.metal, 10); bx(g, 385, 180, 300, 28, 14, C.greenD); }),
@@ -122,7 +122,7 @@ export const T1: Model[] = [
     P('Der Sockel', (g) => { for (const x of [430, 740]) bx(g, x, 540, 40, 22, 6, C.dark); rp(g, [385, 552, 24, 382, 480, 6, 798, 480, 6, 797, 552, 24], C.red); hl(g, [400, 494, 780, 494]); }),
     P('Der Hebel', (g) => { bx(g, 794, 330, 22, 160, 8, C.metalD); bx(g, 786, 352, 74, 40, 14, C.red); }, { mv: (t) => [0, sw(t, 8.4) * 40] })] },
 
-  { name: 'das Flugzeug', sc: 'sky', go: [520, 40], mv: (t) => [osc(t, 1.4, 20), osc(t, 2.6, 18) - 10 * amp(t), osc(t, 2.6, 0.06)], snd: 'motor', parts: [
+  { name: 'das Flugzeug', sc: 'sky', go: [520, 40], mv: (t) => [osc(t, 1.4, 20), osc(t, 2.6, 18) - 10 * amp(t), osc(t, 2.6, 0.06)], snd: 'engine', parts: [
     P('Das Leitwerk', (g) => { rp(g, [300, 350, 6, 262, 215, 22, 330, 215, 20, 400, 340, 6], C.yellow); hl(g, [292, 238, 312, 310]); rp(g, [250, 352, 10, 270, 326, 10, 385, 326, 6, 385, 358, 8], C.yellowD); }),
     P('Das Fahrwerk', (g) => { line(g, [690, 430, 690, 505], C.ink, 12); wh(g, 690, 522, 34, 0, C.yellow); }),
     P('Das Cockpit', (g) => { win(g, [540, 292, 10, 590, 222, 26, 680, 222, 30, 730, 292, 10]); line(g, [640, 228, 640, 286], C.ink, 4); }),
@@ -131,14 +131,14 @@ export const T1: Model[] = [
     P('Der Flügel', (g) => { rp(g, [560, 375, 14, 745, 375, 14, 650, 475, 26, 420, 475, 30], C.yellow); hl(g, [570, 387, 725, 387]); line(g, [488, 455, 640, 455], C.yellowD, 6); line(g, [530, 425, 668, 425], C.yellowD, 5); }),
     P('Der Propeller', (g, t) => { const k = t ? Math.cos(t * 26) : 1; if (t) el(g, 906, 363, 12, 118, 'rgba(255,255,255,.45)', 0); at(g, 906, 363, () => { for (const d of [-1, 1]) at(g, 0, 0, () => { g.beginPath(); g.moveTo(-7, 0); g.quadraticCurveTo(-24, -70, 0, -112); g.quadraticCurveTo(24, -70, 7, 0); g.closePath(); ink(g, C.wood); }, 0, 1, d * k); }); g.beginPath(); g.moveTo(872, 328); g.quadraticCurveTo(946, 338, 946, 363); g.quadraticCurveTo(946, 388, 872, 398); g.closePath(); ink(g, C.metal); hl(g, [884, 345, 920, 352]); })] },
 
-  { name: 'den Kipplaster', sc: 'road', snd: 'motor', front: (g, t) => { if (t > 0.3) jet(g, 325, 400, -130, -20, t - 0.3, C.woodD, 13, 0.62, 12); }, parts: [
+  { name: 'den Kipplaster', sc: 'road', snd: 'engine', front: (g, t) => { if (t > 0.3) jet(g, 325, 400, -130, -20, t - 0.3, C.woodD, 13, 0.62, 12); }, parts: [
     P('Der Sand', (g) => { g.beginPath(); g.moveTo(350, 270); g.quadraticCurveTo(400, 190, 465, 228); g.quadraticCurveTo(530, 175, 590, 262); g.lineTo(560, 330); g.lineTo(380, 330); g.closePath(); ink(g, C.wood); circle(g, 430, 248, 9, C.woodD, 0); circle(g, 505, 240, 11, C.woodD, 0); }, { on: 1 }),
     P('Die Mulde', (g) => { rp(g, [285, 262, 8, 655, 262, 8, 655, 215, 8, 720, 215, 10, 640, 420, 14, 345, 420, 24], C.yellow); for (const x of [375, 455, 535, 610]) line(g, [x, 278, x + (x < 400 ? 12 : 0), 405], C.yellowD, 9); hl(g, [305, 274, 640, 274]); }, { mv: (t) => [0, 0, -0.32 * to(t, 0.8)], pv: [370, 420] }),
     P('Der Rahmen', (g) => { bx(g, 330, 422, 580, 50, 10, C.dark); bolts(g, 520, 447, 600, 447, 680, 447); }),
     P('Das Fahrerhaus', (g, t) => { rp(g, [700, 470, 10, 700, 285, 26, 830, 285, 30, 880, 375, 14, 925, 390, 24, 925, 470, 10], C.red); win(g, [728, 310, 10, 815, 310, 16, 850, 380, 10, 728, 380, 8]); hl(g, [725, 297, 815, 297]); line(g, [775, 392, 775, 455], C.redD, 5); box(g, 735, 400, 26, 10, 5, C.cream, 3.5); lamp(g, 908, 418, 15, t > 0); bx(g, 895, 455, 48, 22, 6, C.metal); }),
     ...[430, 790].map((x) => P('Das Rad', (g) => wh(g, x, 496, 64, 0, C.yellow), { k: 'w' }))] },
 
-  { name: 'den Hubschrauber', sc: 'sky', go: [60, 260], mv: (t) => [osc(t, 1.6, 30), -14 * to(t, 0.9) + osc(t, 4, 6), osc(t, 1.6, 0.06)], snd: 'motor', parts: [
+  { name: 'den Hubschrauber', sc: 'sky', go: [60, 260], mv: (t) => [osc(t, 1.6, 30), -14 * to(t, 0.9) + osc(t, 4, 6), osc(t, 1.6, 0.06)], snd: 'engine', parts: [
     P('Die Kufen', (g) => { for (const x of [570, 710]) rod(g, [x, 455, x - 8, 530], C.metal, 9); rod(g, [488, 534, 790, 534, 822, 512], C.dark, 13); }),
     P('Der Heckausleger', (g) => { rp(g, [255, 262, 18, 300, 262, 14, 330, 320, 14, 560, 335, 6, 560, 395, 6, 330, 362, 10, 285, 350, 14], C.red); hl(g, [345, 332, 520, 344]); }),
     P('Der Motor', (g) => { bx(g, 596, 214, 88, 60, 12, C.metalD); vents(g, 612, 236, 40, 2, 13); }),
@@ -148,7 +148,7 @@ export const T1: Model[] = [
     P('Der Rotor', (g, t) => { const k = t ? Math.cos(t * 22) : 1; rod(g, [640, 225, 640, 190], C.metal, 13); if (t) el(g, 640, 184, 300, 16, 'rgba(255,255,255,.5)', 0); at(g, 640, 184, () => { bx(g, -300, -10, 600, 20, 10, C.yellow); for (const x of [-272, 244]) box(g, x, -10, 28, 20, 4, C.red, 4); }, 0, k, 1); circle(g, 640, 184, 17, C.metalD); }),
     P('Der Heckrotor', (g) => { for (let i = 0; i < 4; i++) at(g, 278, 305, () => { rp(g, [-9, 0, 2, 9, 0, 2, 12, -62, 10, -12, -62, 10], C.yellow, 4.5); }, i * Math.PI / 2); circle(g, 278, 305, 13, C.metal); }, { mv: spin(18), pv: [278, 305] })] },
 
-  { name: 'das Feuerwehrauto', sc: 'road', snd: 'splash', parts: [
+  { name: 'das Feuerwehrauto', sc: 'road', snd: 'siren', parts: [
     P('Die Leiter', (g, t) => { ladder(g, 340, 268, 800, 268, 40, C.metal, 11); if (t > 0.4) jet(g, 805, 262, 420, -90, t - 0.4, C.water, 11, 0.9, 20); bx(g, 790, 246, 34, 34, 8, C.yellow); }, { mv: (t) => [0, 0, -0.27 * to(t, 0.8)], pv: [370, 280] }),
     P('Der Aufbau', (g) => { bx(g, 385, 278, 46, 40, 8, C.metalD); rp(g, [285, 492, 12, 285, 308, 14, 700, 308, 6, 700, 492, 6], C.red); poly(g, [288, 420, 697, 420, 697, 442, 288, 442], C.cream, 4); hl(g, [300, 318, 680, 318], 4); arch(g, 415, 494, 74); }),
     P('Die Rollläden', (g) => { for (const x of [312, 432, 552]) { bx(g, x, 326, 110, 78, 8, C.metal); for (let i = 1; i < 4; i++) line(g, [x + 10, 334 + i * 16, x + 100, 334 + i * 16], C.metalD, 4); } }),
@@ -156,7 +156,7 @@ export const T1: Model[] = [
     P('Das Blaulicht', (g, t) => beacon(g, 775, 252, 30, t)),
     ...[415, 795].map((x) => P('Das Rad', (g) => wh(g, x, 500, 60, 0, C.yellow), { k: 'w' }))] },
 
-  { name: 'die Lokomotive', sc: 'rail', go: [330, 0], mv: (t) => [osc(t, 14, 2), -Math.abs(Math.sin(t * 12)) * 4], snd: 'motor', parts: [
+  { name: 'die Lokomotive', sc: 'rail', go: [330, 0], mv: (t) => [osc(t, 14, 2), -Math.abs(Math.sin(t * 12)) * 4], snd: 'steam', parts: [
     P('Das Fahrgestell', (g) => { bx(g, 310, 440, 600, 44, 8, C.dark); bolts(g, 350, 462, 580, 462, 850, 462); }),
     P('Der Schornstein', (g, t) => { if (t) steam(g, 800, 175, t, -190, 70, 1.2); rp(g, [778, 310, 3, 778, 235, 3, 752, 185, 8, 848, 185, 8, 822, 235, 3, 822, 310, 3], C.dark); bx(g, 744, 172, 112, 24, 10, C.red); hl(g, [790, 240, 790, 292]); }),
     P('Das Führerhaus', (g) => { rp(g, [338, 446, 8, 338, 190, 6, 546, 190, 6, 546, 446, 8], C.red); wr(g, 372, 232, 138, 96, 12); line(g, [360, 372, 526, 372], C.redD, 6); star(g, 442, 408, 20, C.yellow, 4); }),

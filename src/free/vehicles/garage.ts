@@ -47,7 +47,7 @@ export class Garage {
     if ('tray' in t) { say(t.tray.name); return false; }
     if (this.armed) { this.toss(t.cell); this.armed = 7; return true; }
     const c = t.cell, p = part(c.p), base = PAINT.findIndex((k) => k[0] === p.col); let n = c.c === undefined ? 0 : c.c + 1; if (n === base) n++; c.c = n >= PAINT.length ? undefined : n; if (c.c === undefined) delete c.c;
-    const a = this.a(c); a.k = 0.75; a.on = 1.5; partSound(c.p); sfx.note(n % 9); const q = this.pos(t); this.fx.sparks(q.x, q.y, 10, paint(p, c.c)[0]); this.save(); return true;
+    const a = this.a(c); a.k = 0.75; a.on = 1.5; partSound(c.p); const q = this.pos(t); this.fx.sparks(q.x, q.y, 10, paint(p, c.c)[0]); this.save(); return true;
   }
   private toss(c: Cell, x = OX + c.x * CELL, y = OY + c.y * CELL) { const i = this.v.indexOf(c); if (i >= 0) this.v.splice(i, 1); this.falls.push({ c, x, y, vy: -320, vx: (Math.random() - 0.5) * 260, a: 0 }); this.fx.puff(x, y, 7); sfx.popS(); this.save(); }
   private drop(t: Tok, p: Pt) {

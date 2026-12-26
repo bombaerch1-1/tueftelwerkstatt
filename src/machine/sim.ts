@@ -1,5 +1,5 @@
 import { AABB, Body, Box, Chain, Circle, Contact, Polygon, RevoluteJoint, Vec2, World, type Fixture, type FixtureOpt } from 'planck';
-import type { Sfx } from '../core/sfx';
+import type { Mat, Sfx } from '../core/sfx';
 import type { Fx } from '../core/fx';
 import { PARTS, type Part } from './parts';
 import { Fluid } from './fluid';
@@ -9,8 +9,10 @@ export { S, FLOOR, REACH };
 /** Pixel pro Meter */
 export type Placed = [id: string, x: number, y: number];
 export type Kind = 'ball' | 'balloon' | 'thing' | 'static';
-export interface UD { it: Inst | null; kind: Kind; light: number; metal?: boolean; r: number; dead?: boolean }
+export interface UD { it: Inst | null; kind: Kind; light: number; metal?: boolean; r: number; dead?: boolean; /** zuletzt im Wasser (s) */ wet?: number }
 
+/** Klang beim Aufprall: das auffälligere Material gewinnt. */
+const mat = (a: UD, b: UD): Mat => { const id = (u: UD) => u.it?.def.id ?? ''; for (const u of [a, b]) if (/rubber|ping|beach|balloon|duck/.test(id(u))) return 'rubber'; for (const u of [a, b]) if (/domino/.test(id(u))) return 'domino'; for (const u of [a, b]) if (u.metal || id(u) === 'weight') return 'metal'; return 'wood'; };
 /** Ein aufgestelltes Bauteil. Ohne Simulation (Bauen) sind bodies leer und alles steht in Grundstellung. */
 export class Inst {
   bodies: Body[] = []; on = false; done = false; n = 0; t = 0; a = 0; dx = 0; dy = 0; hidden = false; belt = 0; /** Füllstand 0..1 */ w = 0; /** Kontakt geschlossen */ closed = false;
@@ -46,7 +48,7 @@ export const portAt = (i: { x: number; y: number; def: Part }, p: Port) => { con
 
 export class Sim {
   world = new World({ gravity: new Vec2(0, 20), allowSleep: true }); t = 0; dyn: { b: Body; u: UD }[] = []; wires: Wire[];
-  private area = new WeakMap<Body, number>(); private ev: (() => void)[] = []; private quiet = 0; private acc = 0; fluid = new Fluid(this);
+  private area = new WeakMap<Body, number>(); private ev: (() => void)[] = []; private quiet = 0; private acc = 0; /** Füllstand des Gefäßes, in das es gerade läuft: der Ton steigt mit */ fillK = 0; fluid = new Fluid(this);
   constructor(public parts: Inst[], public sfx?: Sfx, public fx?: Fx, wires?: Wire[], public width = 1200) {
     const g = this.world.createBody(); g.setUserData({ it: null, kind: 'static', light: 0, r: 0 } satisfies UD);
     g.createFixture({ shape: new Box(40, 1, new Vec2(15, FLOOR / S + 1), 0), friction: 0.5 });
@@ -60,7 +62,7 @@ export class Sim {
     this.world.on('begin-contact', (c: Contact) => {
       const fa = c.getFixtureA(), fb = c.getFixtureB(), A = this.ud(fa), B = this.ud(fb), va = fa.getBody().getLinearVelocity(), vb = fb.getBody().getLinearVelocity();
       const v = Math.hypot(va.x - vb.x, va.y - vb.y);
-      if (v > 3) this.sfx?.bump(Math.min(1, v / 14));
+      if (v > 3) this.sfx?.bump(Math.min(1, v / 14), mat(A, B));
       if (A.it?.def.hit) this.ev.push(() => A.it!.def.hit!(this, A.it!, B, fb.getBody(), v));
       if (B.it?.def.hit) this.ev.push(() => B.it!.def.hit!(this, B.it!, A, fa.getBody(), v));
     });
@@ -84,7 +86,7 @@ export class Sim {
   kill(b: Body) { const i = this.dyn.findIndex((d) => d.b === b); if (i < 0) return; this.dyn[i].u.dead = true; this.dyn.splice(i, 1); this.world.destroyBody(b); }
   /** Volles Gefäß: was oben hineinläuft, läuft abwechselnd links und rechts über den Rand. */
   spill(it: Inst, x: number, hw: number, y: number) { const d = ++it.dx % 2 ? -1 : 1; /* rinnt außen am Rand hinunter; ist die Stelle besetzt, etwas tiefer ansetzen */ const X = x + d * (hw + 4); let Y = y + 4; for (let k = 0; k < 9 && this.fluid.p.some((q) => Math.abs(q.x - X) < 8 && Math.abs(q.y - Y) < 8); k++) Y += 8; this.fluid.add(X, Y, d * 0.35, 1.6); }
-  finish(it: Inst) { if (!it.done) { it.done = true; it.t = 0; this.sfx?.good(); this.fx?.sparks(it.x, it.y, 14); } }
+  finish(it: Inst) { if (!it.done) { it.done = true; it.t = 0; this.sfx?.good(); if (it.def.id === 'cat') this.sfx?.meow(); else if (it.def.id === 'fire') this.sfx?.hiss(); else if (it.def.id === 'robo') this.sfx?.beeps(); this.fx?.sparks(it.x, it.y, 14); } }
   /** Freie Sicht zwischen zwei Punkten? Feste Wände halten den Wind auf (die Teile a und b selbst zählen nicht). */
   clear(a: Inst, x: number, y: number, b?: Inst) {
     let ok = true; this.world.rayCast(new Vec2(a.x / S, a.y / S), new Vec2(x / S, y / S), (f) => { const u = this.ud(f); if (f.isSensor() || f.getBody().isDynamic() || u.it === a || (b && u.it === b) || /fan/.test(u.it?.def.id ?? '')) return -1; /* durch ein offenes Gebläse weht es hindurch */ ok = false; return 0; }); return ok;
@@ -98,8 +100,8 @@ export class Sim {
       if (u.dead || (only && b !== only) || !b.isActive() || (tub && u.it === tub)) continue; const c = b.getPosition(); if (Math.abs(c.x * S - w.x) > w.hw || c.y * S > w.bottom + 10) continue;
       let y0 = 1e9, y1 = -1e9, A = 0; for (let f = b.getFixtureList(); f; f = f.getNext()) { const q = new AABB(); f.getShape().computeAABB(q, b.getTransform(), 0); y0 = Math.min(y0, q.lowerBound.y); y1 = Math.max(y1, q.upperBound.y); }
       const top = w.top / S, k = Math.min(1, (y1 - top) / (y1 - y0)); if (k <= 0) continue;
-      const h = u.it?.def.hull;
-      if (h && !u.it!.on) { const rim = Math.max(b.getWorldPoint(new Vec2(-h.w / 2 / S, -h.h / 2 / S)).y, b.getWorldPoint(new Vec2(h.w / 2 / S, -h.h / 2 / S)).y); /* Wasser braucht Zeit zum Einlaufen: kurzes Eintauchen übersteht die Wanne */ u.it!.n = rim > top + 0.05 ? u.it!.n + 1 / 60 : 0; if (u.it!.n > 0.5) { u.it!.on = true; this.sfx?.splash(); } else A = (h.w * h.h * 0.9) / S / S; }
+      const h = u.it?.def.hull; if (this.t - (u.wet ?? -9) > 0.4 && !tub) { const v = b.getLinearVelocity().y; if (v > 2.5) this.sfx?.splash(Math.min(1, (v / 14) * (0.5 + b.getMass() / 6))); } u.wet = this.t;
+      if (h && !u.it!.on) { const rim = Math.max(b.getWorldPoint(new Vec2(-h.w / 2 / S, -h.h / 2 / S)).y, b.getWorldPoint(new Vec2(h.w / 2 / S, -h.h / 2 / S)).y); /* Wasser braucht Zeit zum Einlaufen: kurzes Eintauchen übersteht die Wanne */ u.it!.n = rim > top + 0.05 ? u.it!.n + 1 / 60 : 0; if (u.it!.n > 0.5) { u.it!.on = true; this.sfx?.glug(); } else A = (h.w * h.h * 0.9) / S / S; }
       else if (h || (!tub && this.inHull(c, b))) continue; /* vollgelaufene Wanne sinkt; was trocken in der Wanne liegt, hat keinen Auftrieb */
       if (!A) { A = this.area.get(b) ?? 0; if (!A) { for (let f = b.getFixtureList(); f; f = f.getNext()) { const m = { mass: 0, center: new Vec2(), I: 0 }; f.getMassData(m); A += f.getDensity() ? m.mass / f.getDensity() : 0; } this.area.set(b, A); } }
       any += A * k * S * S; b.applyForceToCenter(new Vec2(0, -WATER * A * k * 20), true); /* Gegenkraft: was in der Wanne schwimmt, lastet auf ihr */ tub?.bodies[0].applyForceToCenter(new Vec2(0, WATER * A * k * 20), true); const v = b.getLinearVelocity(); b.setLinearVelocity(new Vec2(v.x * (1 - 0.02 * k), v.y * (1 - 0.05 - 0.09 * k))); b.setAngularVelocity(b.getAngularVelocity() * (1 - 0.05 * k));
@@ -107,6 +109,13 @@ export class Sim {
       if (h) b.applyTorque(-600 * k * Math.sin(b.getAngle()), true);
     }
     return any;
+  }
+  /** Dauergeräusche: Wasser nach Menge der bewegten Teilchen, Wind, Feuer, laufende Antriebe. */
+  private hum(x: Sfx) {
+    let n = 0; for (const d of this.fluid.p) if (Math.abs(d.vx) + Math.abs(d.vy) > 1.2) n++;
+    if (n > 2) x.water(Math.min(1, 0.22 + Math.sqrt(n / 130) * 0.75), 0.92 + this.fillK * 0.3); this.fillK *= 0.9;
+    let w = 0, f = 0, m = 0; for (const p of this.parts) { const i = p.def.id; if (/fan/.test(i) && p.on) w++; else if (i === 'fire' && p.a < 0.9) f = 1 - p.a; else if (p.belt || ((i === 'pump' || i === 'lift') && p.on)) m++; }
+    if (w) x.wind(Math.min(1, 0.55 + w * 0.15)); if (f) x.fire(f * 0.7); if (m) x.motor(0.35);
   }
   turnOn(it: Inst) { if (!it.on) { it.on = true; this.sfx?.power(); this.fx?.sparks(it.x, it.y, 8); } }
   /** Feste Schrittweite, damit ein Bauwerk überall gleich abläuft. */
@@ -119,7 +128,7 @@ export class Sim {
       if (d.pass) { const c = d.pass(this, p, ctl); live = c && (inp ? live : !!d.self); } if (live) this.turnOn(p); else p.on = false;
     }
     for (const p of this.parts) { p.t += 1 / 60; p.def.step?.(this, p); }
-    this.fluid.step();
+    this.fluid.step(); if (this.sfx && Math.round(this.t * 60) % 5 === 0) this.hum(this.sfx);
     // Auftrieb auch in frei gestautem Wasser: Spiegel neben dem Körper messen
     if (this.fluid.p.length > 12) for (const { b, u } of this.dyn) {
       if (u.dead || !b.isActive()) continue; const q = new AABB(), a = new AABB(); let first = true; for (let f = b.getFixtureList(); f; f = f.getNext()) { f.getShape().computeAABB(q, b.getTransform(), 0); if (first) a.set(q); else a.combine(q); first = false; }

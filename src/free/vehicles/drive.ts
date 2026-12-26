@@ -9,7 +9,7 @@ import { backdrop, prop, scenery, terrain, themeIcon } from './land';
 import { drawVehicle, type Cell, type Vehicle } from './model';
 import { PAINT, paint, part } from './parts';
 import { STEP, Sim, THEMES } from './sim';
-import { partSound } from './sounds';
+import { drone, partSound } from './sounds';
 
 const Z = 0.66;
 export class Drive {
@@ -59,13 +59,13 @@ export class Drive {
     if (Math.abs(s.x - c.x) > 7) c.x = s.x - Math.sign(s.x - c.x) * 7;
     this.events(); this.emitters(dt); this.fx.update(dt);
     for (const q of this.shot) { q.t += dt; q.y -= dt * (q.k === 'note' ? 90 : 55); q.x += Math.sin(q.t * 5 + q.y * 0.02) * 0.8; } this.shot = this.shot.filter((q) => q.t < 1.8);
-    if (s.go && s.wheels.length) sfx.motor();
+    if (s.go && s.wheels.length) drone(this.v.find((c) => part(c.p).kind === 'engine')?.p, Math.min(1, Math.abs(s.vx) / 9));
   }
   private events() {
     for (const e of this.sim.events) {
       const x = e.x * 90, y = e.y * 90;
       if (e.k === 'star' || e.k === 'gear') { this.got++; sfx.note((this.got - 1) % 10); this.fx.sparks(x, y, 9, e.k === 'star' ? C.yellow : C.mint); if (this.got % 10 === 0) { this.fx.confetti(this.sim.x * 90, this.sim.y * 90 - 150, 80); sfx.win(); this.joy = 2; } }
-      else if (e.k === 'splash') { sfx.splash(); this.fx.drops(x, y, e.v > 1 ? 14 : 4); }
+      else if (e.k === 'splash') { sfx.splash(Math.min(1, e.v / 2)); this.fx.drops(x, y, e.v > 1 ? 14 : 4); }
       else if (e.k === 'land') { sfx.bump(Math.min(1, e.v / 2)); this.fx.puff(x, y, 7, 'rgba(255,244,220,.8)'); }
       else if (e.k === 'crash') { sfx.bump(0.9); this.fx.sparks(x, y, 5, C.cream); this.joy = 0.8; }
       else if (e.k === 'hop') { sfx.boing(); this.fx.puff(x, y, 4, 'rgba(255,244,220,.8)'); }
@@ -83,7 +83,7 @@ export class Drive {
       if (c.p === 'chimney' && (on || fast || r() < 0.25)) W.puff(q.x, q.y - 48, on ? 3 : 1, on ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.7)');
       if (c.p === 'steam' && (fast || r() < 0.15)) W.puff(q.x - 25, q.y - 48, 1); if (c.p === 'gas' && fast && r() < 0.5) W.puff(q.x - 46, q.y + 38, 1, 'rgba(131,153,165,.6)');
       if (c.p === 'rocket' && on) W.puff(q.x - 90, q.y, 2, 'rgba(255,244,220,.9)');
-      if (c.p === 'water' && on) for (let i = 0; i < 3; i++) W.ps.length < 240 && W.ps.push({ x: q.x + 34, y: q.y - 22, vx: 560 + r() * 160 + s.vx * 90, vy: -260 - r() * 80, a: 0, va: 0, life: 0, max: 0.95, r: 11, c: i ? C.water : C.waterL, k: 'drop' });
+      if (c.p === 'water' && on) sfx.water(); if (c.p === 'water' && on) for (let i = 0; i < 3; i++) W.ps.length < 240 && W.ps.push({ x: q.x + 34, y: q.y - 22, vx: 560 + r() * 160 + s.vx * 90, vy: -260 - r() * 80, a: 0, va: 0, life: 0, max: 0.95, r: 11, c: i ? C.water : C.waterL, k: 'drop' });
       if (c.p === 'bubbles' && (on || r() < 0.12) && this.shot.length < 26) this.shot.push({ x: q.x + 12 + r() * 20, y: q.y - 34, k: 'bub', c: '', t: r() * 0.4 });
       if ((c.p === 'music' || c.p === 'disco' || c.p === 'horn') && on && r() < 0.35 && this.shot.length < 26) this.shot.push({ x: q.x + r() * 50 - 20, y: q.y - 40, k: 'note', c: PAINT[Math.floor(r() * 7)][0], t: 0 });
       if (c.p === 'drill' && on) W.sparks(q.x + 52, q.y, 2); if (part(c.p).kind === 'engine' && c.p === 'emotor' && fast && r() < 0.08) W.sparks(q.x, q.y - 40, 3, C.glow);
